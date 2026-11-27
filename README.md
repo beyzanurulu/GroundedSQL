@@ -6,8 +6,8 @@ ve hangi filtrenin gerektiğini seçer. SQL'i kod, metrik tanımından üretir. 
 sayede "GMV" ya da "geç teslim oranı" her soruda aynı şekilde hesaplanır.
 
 > **Durum:** Gerçek veri üzerinde iki alanlı model (4. hafta), metrik katmanı ve
-> Metabase dashboard'u (5. hafta) tamam. Ajan ve değerlendirme sırada
-> (bkz. [Yol haritası](#yol-haritası)).
+> Metabase dashboard'u (5. hafta), LangGraph ajanı ve karşılaştırma için düz
+> text-to-SQL (6. hafta) tamam. Değerlendirme seti sırada (bkz. [Yol haritası](#yol-haritası)).
 > İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali `tpcds-archive` dalında.
 
 ## Veri
@@ -31,6 +31,27 @@ tablolardan besleniyor (`scripts/export_dashboard_db.py`); yani dashboard'daki
 Kurulum (kullanıcı, veri kaynağı, 15 grafik, yerleşim) `scripts/setup_metabase.py`
 ile API üzerinden yapılıyor, elle tıklama yok.
 
+## Ajan
+
+```text
+> python -m agent.cli "2017'de kâr marjı en yüksek kategori hangisi?"
+GroundedSQL: Kâr marjı katalogda tanımlı bir metrik değil. Bunun yerine kategori bazında
+             GMV, ortalama sepet ya da satılan ürün adedine bakabilirsiniz.
+Baseline:    2017'de kâr marjı en yüksek kategori computers (%96,4).   <- uydurma tanım
+```
+
+LLM (Groq, `gpt-oss-120b`) soruyu bir plana çevirir: metrik, kırılım, filtre, tarih
+aralığı ya da "netleştir / reddet". SQL'i `agent/compiler.py` `metrics.yml`'den üretir;
+tanımsız metrik, iki veri setini birleştiren soru ve veri dönemi dışı soru kodda
+yakalanır. SQL bir doğrulayıcıdan (sqlglot) ve kısıtlı bir çalıştırıcıdan (salt okunur,
+dosya erişimi kapalı, maliyet ve zaman sınırı) geçer, sonucu LLM anlatır.
+
+Elle seçilmiş 10 soruluk ilk denemede GroundedSQL 9 soruda beklenen davranışı gösterdi,
+düz text-to-SQL 1'inde (2'sinde kısmen). Baseline'ın hataları SQL değil iş tanımı hataları: GMV'ye
+kargo eklemek, geç teslim oranının paydasına teslim edilmemişleri koymak, 2019 için
+"0 sipariş" demek. Ayrıntılar, güvenlik katmanları ve sınırlar:
+[docs/agent.md](docs/agent.md).
+
 ## Hızlı başlangıç
 
 Python 3.11+ gerekli (duckdb 2.x ve kagglehub 1.x bunu istiyor). Windows PowerShell:
@@ -50,7 +71,11 @@ dbt docs generate
 dbt docs serve                      # Ctrl+C ile kapat
 cd ..
 
-pytest                              # metrics.yml: yapı + her metrik × her boyut warehouse'ta
+pytest                              # metrik katmanı, derleyici, doğrulayıcı (LLM'siz, ~200 test)
+
+# Ajan: proje kökündeki .env dosyasına GROQ_API_KEY=... (https://console.groq.com, ücretsiz)
+python -m agent.cli "2017'de geç teslim oranı en yüksek 5 eyalet hangileri?"
+python -m agent.cli --both "..."    # düz text-to-SQL ile yan yana
 
 # Dashboard (Docker Desktop açık olmalı)
 python scripts/export_dashboard_db.py
@@ -88,9 +113,10 @@ analytics/      dbt projesi
   seeds/                          eksik kategori çevirileri
 docs/           data_dictionary.md (grain, ilişkiler, veri sorunları), model.md (model tasarımı)
 metrics/        metrics.yml: metrik katmanı (21 metrik, 2 domain)
-agent/          compiler.py: metrics.yml -> SQL (6. haftada ajanla genişleyecek)
+agent/          LangGraph ajanı: plan.py, catalog.py, compiler.py, validator.py,
+                executor.py, graph.py, baseline.py (düz text-to-SQL), cli.py
 dashboard/      docker-compose.yml (Metabase + DuckDB sürücüsü)
-tests/          test_metrics.py (pytest)
+tests/          pytest: metrik katmanı, derleyici, doğrulayıcı, regresyonlar
 api/ app/ eval/ policies/   (6-9. hafta)
 ```
 
@@ -228,12 +254,19 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - SCD2: aralıklarda boşluk ya da çakışma yok; her sipariş, bağlı olduğu
   versiyonun geçerlilik aralığında.
 
+`pytest` (~200 test, LLM çağrısı yok; warehouse yoksa veriye bakan testler atlanır):
+- Metrik katmanı: her metrik her izinli boyutla derlenip çalışıyor; join'ler satır çoğaltmıyor.
+- Derleyici: domain kuralı, dönem kontrolü (tarih aralığı ve `year = ...` filtreleri), filtre
+  çakışması, NULL boyutlu çok metrikli birleştirme, sıralama ve limit.
+- Doğrulayıcı ve çalıştırıcı: yazma, dosya okuma, sistem view'ları, dev liste üreten
+  fonksiyonlar, cross join, ayar değiştirme ve rol bazlı kolon kısıtını atlatma denemeleri.
+
 ## Yol haritası
 
 - [x] 1-3. hafta: TPC-DS üzerinde dbt, star schema, SCD2, incremental (`tpcds-archive` dalı)
 - [x] 4. hafta: gerçek veriye geçiş (Olist + REES46), iki alanlı model ve testler
 - [x] 5. hafta: metrik katmanı (`metrics.yml`) ve dashboard (Metabase)
-- [ ] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
+- [x] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
 - [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu
 - [ ] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit
 - [ ] 9. hafta: CI (GitHub Actions), Docker, canlı demo

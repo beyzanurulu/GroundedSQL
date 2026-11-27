@@ -152,6 +152,6 @@ def test_compiler_adds_date_join_for_where(con):
 @pytest.mark.parametrize("metric", METRICS, ids=METRIC_IDS)
 def test_metric_has_data_in_reliable_period(con, metric):
     dom = SPEC["domains"][metric["domain"]]
-    rows = dict(con.execute(build_sql(metric, ["year_month"])).fetchall())
+    rows = {r[0]: r[1] for r in con.execute(build_sql(metric, ["year_month"])).fetchall()}
     first, last = dom["reliable_start"][:7], dom["reliable_end"][:7]
     assert first in rows and last in rows, f"{metric['name']}: {first} / {last} ayında veri yok"

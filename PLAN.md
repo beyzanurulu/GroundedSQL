@@ -184,8 +184,8 @@ soru
 
 **`agent/baseline.py`:** Karşılaştırma için düz text-to-SQL, bilerek basit.
 
-- [ ] 10 soruyu iki ajanla elle dene
-- [ ] `compiler.py` ve `validator.py` için pytest
+- [x] 10 soruyu iki ajanla elle dene
+- [x] `compiler.py` ve `validator.py` için pytest
 
 ---
 

@@ -5,8 +5,15 @@ dbt-core==1.12.7
 dbt-duckdb==1.11.1
 kagglehub==1.0.3
 
-# Ajan, doğrulama ve testler (5. haftadan itibaren kullanılacak)
+# Metrik katmanı ve ajan
 sqlglot==30.35.0
 PyYAML==6.0.4
 python-dotenv==1.2.4
+langgraph==1.2.24
+langchain-core==1.8.5
+langchain-groq==1.2.1
+groq==1.7.0
+pydantic==2.14.4
+
+# Testler
 pytest==9.2.0
