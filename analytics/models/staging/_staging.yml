@@ -1,0 +1,53 @@
+version: 2
+
+# Staging'de sadece grain'i (birincil anahtarı) test ediyoruz. Ham veri TPC-DS'in
+# kasıtlı NULL'larını içerdiği için yabancı anahtarlarda not_null testi YOK;
+# onları marts katmanında "bilinmeyen üye" (-1) ile çözüyoruz.
+
+models:
+  - name: stg_web_sales
+    description: "Ham web_sales'in yeniden adlandırılmış hali. Grain: sipariş × ürün."
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_number, item_sk]
+
+  - name: stg_web_returns
+    description: "Ham web_returns'ün yeniden adlandırılmış hali. Grain: iade × ürün."
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_number, item_sk]
+
+  - name: stg_customer
+    description: "Müşteri. updated_at = son simüle edilmiş taşınma tarihi (yoksa 1900-01-01)."
+    columns:
+      - name: customer_sk
+        data_tests: [unique, not_null]
+      - name: updated_at
+        data_tests: [not_null]
+
+  - name: stg_customer_address
+    columns:
+      - name: address_sk
+        data_tests: [unique, not_null]
+
+  - name: stg_item
+    columns:
+      - name: item_sk
+        data_tests: [unique, not_null]
+
+  - name: stg_date_dim
+    columns:
+      - name: date_sk
+        data_tests: [unique, not_null]
+
+  - name: stg_promotion
+    columns:
+      - name: promo_sk
+        data_tests: [unique, not_null]
+
+  - name: stg_web_site
+    columns:
+      - name: web_site_sk
+        data_tests: [unique, not_null]

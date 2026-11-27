@@ -1,0 +1,10 @@
+# Veri ve modelleme (1-3. hafta) - test edilen sürümler
+duckdb==2.0.1
+dbt-core==1.12.7
+dbt-duckdb==1.11.1
+
+# Ajan, doğrulama ve testler (5. haftadan itibaren kullanılacak)
+sqlglot==30.35.0
+PyYAML==6.0.4
+python-dotenv==1.2.4
+pytest==9.2.0

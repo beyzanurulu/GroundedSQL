@@ -1,0 +1,9 @@
+# dbt bu dosyayı, komutu çalıştırdığın klasörde (analytics/) bulur.
+# Veritabanı yolunu DUCKDB_PATH ortam değişkeniyle değiştirebilirsin (CI'da faydalı).
+grounded_sql:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../warehouse.duckdb') }}"
+      threads: 4
