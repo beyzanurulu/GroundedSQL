@@ -1,0 +1,120 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: >
+      Bir satır = bir sipariş. Teslim, ödeme ve yorum bilgisi sipariş seviyesinde.
+      Birden fazla satıcılı siparişler var (1.278); satıcı ya da kategori kırılımı
+      gereken sorular fct_order_items üzerinden gitmeli.
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: customer_key
+        description: Sipariş anında geçerli müşteri versiyonu (SCD2).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: customer_unique_id
+        description: Kişi. Aktif müşteri sayısı count(distinct customer_unique_id) ile. PII.
+      - name: order_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date
+      - name: delivered_date
+        description: Sadece order_status = 'delivered' olanlarda dolu.
+      - name: is_late
+        description: >
+          Teslim tarihi tahmini tarihten sonra mı. Tarih bazında karşılaştırılır
+          (tahmini tarihte saat yok). Teslim edilmemiş siparişlerde NULL.
+      - name: delivery_days
+        description: Sipariş gününden teslim gününe takvim günü. Teslim edilmemişlerde NULL.
+      - name: items_amount
+        description: Ürün tutarı toplamı (kargo hariç). Ürün satırı yoksa 0.
+      - name: payment_amount
+        description: >
+          Ödenen toplam. items_amount + freight_amount'tan farklı olabilir
+          (taksit farkı, yuvarlama: ürünü olan 576 sipariş, 1 kuruştan büyük fark 303'ünde).
+          Ürünü olmayan 772 siparişte items_amount 0 ama ödeme var.
+      - name: review_score
+        description: Birden fazla yorum varsa en son cevaplanan. Yorum yoksa NULL.
+
+  - name: fct_order_items
+    description: Bir satır = siparişteki bir ürün adedi. GMV = sum(price).
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, order_item_id]
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: seller_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_seller')
+                field: seller_id
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: order_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date
+
+  - name: dim_customer
+    description: >
+      SCD Type 2. Bir satır = müşterinin (customer_unique_id) bir adres versiyonu.
+      Versiyonlar gerçek sipariş geçmişinden türetiliyor, simülasyon yok.
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_unique_id
+        description: Kişi. PII.
+        data_tests: [not_null]
+      - name: customer_zip_code_prefix
+        description: Posta kodunun ilk 5 hanesi. PII.
+      - name: customer_state
+        data_tests: [not_null]
+
+  - name: dim_seller
+    columns:
+      - name: seller_id
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: product_category
+        description: İngilizce kategori adı. Kategorisi olmayan ürünlerde 'unknown'.
+        data_tests: [not_null]
+
+  - name: dim_date
+    columns:
+      - name: date
+        data_tests: [unique, not_null]

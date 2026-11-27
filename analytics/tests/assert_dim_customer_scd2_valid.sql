@@ -1,36 +1,16 @@
--- SCD2 bütünlüğü (dim_customer):
---   1) Her müşterinin TAM OLARAK bir güncel versiyonu var.
---   2) Versiyonlar boşluksuz ve çakışmasız: bir versiyonun valid_to'su bir sonrakinin valid_from'u.
---   3) valid_from < valid_to.
-with versions as (
+-- Her kişinin tek güncel versiyonu olmalı, versiyon aralıkları boşluksuz ve
+-- çakışmasız art arda gelmeli, ilk versiyon 1900'den, son versiyon 9999'a kadar.
+with v as (
     select
-        customer_sk,
-        customer_key,
-        valid_from,
-        valid_to,
-        is_current,
-        lead(valid_from) over (partition by customer_sk order by valid_from) as next_valid_from
+        *,
+        lag(valid_to) over (partition by customer_unique_id order by version_number) as prev_valid_to
     from {{ ref('dim_customer') }}
-),
-
-current_counts as (
-    select customer_sk, count(*) filter (where is_current) as n_current
-    from versions
-    group by customer_sk
 )
-
-select 'current_count' as problem, customer_sk, null as customer_key
-from current_counts
-where n_current <> 1
-
-union all
-
-select 'gap_or_overlap', customer_sk, customer_key
-from versions
-where next_valid_from is not null and next_valid_from <> valid_to
-
-union all
-
-select 'empty_interval', customer_sk, customer_key
-from versions
+select customer_unique_id, version_number, valid_from, valid_to, prev_valid_to, is_current
+from v
 where valid_from >= valid_to
+   or (version_number = 1 and valid_from <> timestamp '1900-01-01')
+   or (prev_valid_to is null and version_number <> 1)   -- her kişinin ilk satırı versiyon 1 olmalı
+   or (version_number > 1 and valid_from <> prev_valid_to)
+   or (is_current and valid_to <> timestamp '9999-12-31')
+   or (not is_current and valid_to = timestamp '9999-12-31')

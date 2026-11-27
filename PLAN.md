@@ -100,13 +100,13 @@ print(con.execute("SELECT table_schema, table_name FROM information_schema.table
 
 ### 4.4 dbt
 
-- [ ] TPC-DS modellerini `tpcds-archive` dalına al
-- [ ] `staging/olist/` ve `staging/rees/` altında staging modelleri
-- [ ] Yukarıdaki mart tablolarını kur
-- [ ] `fct_events` incremental
-- [ ] `dim_customer` için SCD2
-- [ ] Testler: anahtarlar `unique` / `not_null`, `relationships`, kendi testlerin (fiyat negatif olamaz, teslim tarihi sipariş tarihinden önce olamaz, `event_type` sadece view/cart/purchase olabilir)
-- [ ] `dbt build` hatasız, `dbt docs generate` çalışıyor
+- [x] TPC-DS modellerini `tpcds-archive` dalına al
+- [x] `staging/olist/` ve `staging/rees/` altında staging modelleri
+- [x] Yukarıdaki mart tablolarını kur (+ `fct_session_products`, bkz. docs/model.md karar 10)
+- [x] `fct_events` incremental
+- [x] `dim_customer` için SCD2
+- [x] Testler: anahtarlar `unique` / `not_null`, `relationships`, kendi testlerin (fiyat negatif olamaz, teslim tarihi sipariş tarihinden önce olamaz, `event_type` sadece view/cart/purchase olabilir)
+- [x] `dbt build` hatasız, `dbt docs generate` çalışıyor
 
 **Hafta sonu çıktısı:** Gerçek veri üzerinde test edilmiş iki alanlı model.
 

@@ -1,204 +1,229 @@
 # Model tasarımı
 
-Kimball tarzı bir star schema kullanıyoruz. Ortada iki fact tablo var, etraflarında
-ortak boyutlar (conformed dimensions) duruyor. dbt'de üç katman var:
+İki ayrı alan (domain) var. Her biri kendi star schema'sı; aralarında anahtar yok.
 
 ```
-raw (TPC-DS)  ->  staging (stg_*, view)  ->  intermediate (int_*, view)  ->  marts (fct_*/dim_*, table)
-                                    \-> snapshots (customer_snapshot, SCD2)
+raw_olist (CSV -> tablo)  ->  staging/olist (view)  ->  intermediate (view)  ->  marts/orders   (table)
+raw_rees  (parquet view)  ->  staging/rees  (view)  ------------------------->  marts/behavior (table, fct_events incremental)
 ```
 
-## Şema
+Klasör adları (`orders`, `behavior`) 5. haftada `metrics.yml`'deki `domain`
+alanıyla aynı. Ajanın doğrulayıcısı iki domain'i aynı sorguda görürse duracak.
+
+## Sipariş alanı (Olist)
 
 ```mermaid
 erDiagram
-    fct_web_sales }o--|| dim_date      : "sold_date_sk"
-    fct_web_sales }o--|| dim_item      : "item_sk"
-    fct_web_sales }o--|| dim_customer  : "customer_key (SCD2 versiyonu)"
-    fct_web_sales }o--|| dim_promotion : "promo_sk"
-    fct_web_sales }o--|| dim_web_site  : "web_site_sk"
+    fct_orders      }o--|| dim_customer : "customer_key (SCD2 versiyonu)"
+    fct_orders      }o--|| dim_date     : "order_date"
+    fct_order_items }o--|| fct_orders   : "order_id"
+    fct_order_items }o--|| dim_product  : "product_id"
+    fct_order_items }o--|| dim_seller   : "seller_id"
+    fct_order_items }o--|| dim_customer : "customer_key"
+    fct_order_items }o--|| dim_date     : "order_date"
 
-    fct_web_returns }o--|| dim_date      : "sold_date_sk / returned_date_sk"
-    fct_web_returns }o--|| dim_item      : "item_sk"
-    fct_web_returns }o--|| dim_customer  : "customer_key"
-    fct_web_returns }o--|| dim_promotion : "promo_sk"
-    fct_web_returns }o--|| dim_web_site  : "web_site_sk"
-    fct_web_returns |o--|| fct_web_sales : "order_number + item_sk"
-
-    fct_web_sales {
-        bigint order_number PK
-        bigint item_sk PK
-        bigint sold_date_sk FK
-        date sold_date
-        bigint customer_sk "kalıcı müşteri"
+    fct_orders {
+        varchar order_id PK
         varchar customer_key FK
-        bigint promo_sk FK
-        bigint web_site_sk FK
-        boolean is_first_order
-        bigint quantity
-        decimal sales_amount "brüt, kupon öncesi"
-        decimal coupon_amount
-        decimal net_paid "net ciro"
-        decimal net_profit
+        varchar customer_unique_id "kişi"
+        varchar order_status
+        date order_date
+        date delivered_date "sadece delivered"
+        date estimated_delivery_date
+        boolean is_late
+        int delivery_days
+        decimal items_amount "kargo hariç"
+        decimal freight_amount
+        decimal payment_amount
+        int review_score
     }
-    fct_web_returns {
-        bigint order_number PK
-        bigint item_sk PK
-        bigint returned_date_sk FK
-        bigint sold_date_sk FK
+    fct_order_items {
+        varchar order_id PK
+        int order_item_id PK
+        varchar product_id FK
+        varchar seller_id FK
         varchar customer_key FK
-        bigint promo_sk FK
-        bigint web_site_sk FK
-        bigint return_quantity
-        decimal return_amount "kupon öncesi"
-        decimal net_loss
+        varchar order_status
+        date order_date
+        decimal price
+        decimal freight_value
     }
     dim_customer {
         varchar customer_key PK "versiyon"
-        bigint customer_sk "kalıcı"
-        varchar first_name "PII"
-        varchar email "PII"
-        varchar state
+        varchar customer_unique_id "kişi"
+        int version_number
+        varchar customer_city
+        varchar customer_state
         timestamp valid_from
         timestamp valid_to
         boolean is_current
     }
-    dim_item {
-        bigint item_sk PK
-        varchar item_id
-        varchar category
-        varchar class
-        varchar brand
+    dim_product {
+        varchar product_id PK
+        varchar product_category "İngilizce"
+        int weight_g
+    }
+    dim_seller {
+        varchar seller_id PK
+        varchar seller_city
+        varchar seller_state
     }
     dim_date {
-        bigint date_sk PK
-        date date
+        date date PK
         int year
         int quarter
         int month
         varchar year_month
         boolean is_weekend
     }
-    dim_promotion {
-        bigint promo_sk PK
-        varchar promo_name
-        varchar channel
+```
+
+| Tablo | Grain | İçerik |
+|---|---|---|
+| `fct_orders` | sipariş | durum, tarihler, teslim süresi, geç mi, tutarlar, ödeme, yorum puanı |
+| `fct_order_items` | sipariş × ürün adedi | fiyat, kargo ücreti, satıcı; sipariş durumu ve tarihi kopyalanmış |
+| `dim_customer` | müşteri adres versiyonu (SCD2) | şehir, eyalet, posta kodu, geçerlilik aralığı |
+| `dim_seller` | satıcı | şehir, eyalet |
+| `dim_product` | ürün | kategori (İngilizce), boyut, ağırlık |
+| `dim_date` | gün | yıl, çeyrek, ay, hafta, hafta sonu (2016-2019, iki alanın ortak takvimi) |
+
+### Tasarım kararları
+
+**1. İki fact: sipariş ve sipariş satırı.** Teslim, ödeme ve yorum sipariş
+seviyesinde olaylar; bunları satır seviyesine koymak toplamları çoğaltırdı
+(3 ürünlü siparişin yorum puanı 3 kez sayılırdı). Fiyat, ürün ve satıcı ise satır
+seviyesinde. `fct_order_items` sipariş durumunu ve tarihini `fct_orders`'tan
+kopyalıyor; GMV gibi sık sorulan metrikler join'siz filtrelenebiliyor.
+
+**2. `fct_orders` ürünü olmayan siparişleri de tutuyor.** 775 sipariş (çoğu
+`unavailable`) hiç ürün satırı içermiyor. Onları atsaydık iptal oranı eksik çıkardı.
+
+**3. SCD2 gerçek veriden.** Olist her siparişe ayrı bir `customer_id` veriyor ve
+o kayıtta sipariş anındaki adresi tutuyor. `int_olist__customer_versions` kişinin
+(`customer_unique_id`) siparişlerini zamana göre sıralıyor ve adres (posta kodu,
+şehir, eyalet) değiştiğinde yeni versiyon açıyor. Snapshot ya da simülasyon yok.
+- Fact'ler versiyona `customer_id` üzerinden bağlanıyor; bu, sipariş anındaki
+  adresin ta kendisi. Tarih aralığına göre join gerekmiyor. Yine de
+  `assert_order_customer_version_point_in_time` testi aynı sonucun
+  `[valid_from, valid_to)` aralığından da çıktığını doğruluyor.
+- İlk versiyonun `valid_from`'u 1900-01-01: müşterinin ilk siparişinden önceki
+  adresini bilmiyoruz, ilk bilinen adresi geriye doğru varsayıyoruz.
+- Etkisi küçük ama gerçek: Type 1 boyut kullanılsaydı 43 sipariş (6.165 R$ ürün
+  tutarı) yanlış eyalete yazılırdı. Müşterilerin %97'si tek sipariş verdiği için
+  büyük bir fark beklenmez; kurmamızın sebebi doğruluk ve bunun test edilebilir olması.
+
+**4. Teslim alanları sadece teslim edilmiş siparişlerde dolu.** Durumu
+`delivered` olmayan siparişte teslim tarihi varsa (6 iptal) atılıyor. `is_late`,
+`delivery_days`, `days_vs_estimate` teslim edilmemişlerde NULL. Böylece
+`avg(is_late)` gibi bir ifade teslim edilmemiş siparişleri sessizce "zamanında"
+saymıyor. Geç teslim tarih bazında: `delivered_date > estimated_delivery_date`.
+
+**5. Bilinmeyen üye yok.** TPC-DS'teki gibi NULL yabancı anahtar yok: her ürün
+satırının ürünü ve satıcısı, her siparişin müşterisi var. Boş kategori `unknown`.
+
+**6. Önekli kolon adları.** `customer_state` / `seller_state`, `customer_city` /
+`seller_city`. Metrik derleyici iki boyutu aynı sorguya join ettiğinde çakışma olmasın.
+
+## Davranış alanı (REES46)
+
+```mermaid
+erDiagram
+    fct_events           }o--|| dim_rees_product : "product_id"
+    fct_events           }o--|| fct_sessions     : "session_id"
+    fct_session_products }o--|| fct_sessions     : "session_id"
+    fct_session_products }o--|| dim_rees_product : "product_id"
+
+    fct_events {
+        timestamp event_at
+        date event_date
+        varchar event_type "view/cart/purchase"
+        bigint product_id FK
+        bigint user_id
+        varchar session_id
+        double price
     }
-    dim_web_site {
-        bigint web_site_sk PK
-        varchar site_name
-        varchar site_state
+    fct_sessions {
+        varchar session_id PK
+        bigint user_id
+        date session_date
+        int view_count
+        int cart_count
+        int purchase_count
+        boolean has_view
+        boolean has_cart
+        boolean has_purchase
+        double purchase_amount
+    }
+    fct_session_products {
+        varchar session_id PK
+        bigint product_id PK
+        date session_date
+        boolean has_view
+        boolean has_cart
+        boolean has_purchase
+    }
+    dim_rees_product {
+        bigint product_id PK
+        varchar category "üst kategori"
+        varchar category_code
+        varchar brand
     }
 ```
 
-## Tablolar
-
 | Tablo | Grain | İçerik | Materialization |
 |---|---|---|---|
-| `fct_web_sales` | sipariş × ürün | adet, brüt satış, indirim, kupon, net ciro, kâr, ilk sipariş mi | incremental |
-| `fct_web_returns` | iade × ürün | iade adedi, iade tutarı, net zarar | table |
-| `dim_customer` | müşteri **versiyonu** (SCD2) | ad, e-posta, adres, eyalet, geçerlilik aralığı | table (snapshot'tan) |
-| `dim_item` | ürün versiyonu | kategori, sınıf, marka | table |
-| `dim_date` | gün | yıl, çeyrek, ay, hafta sonu mu, tatil mi | table |
-| `dim_promotion` | kampanya | kanal, amaç | table |
-| `dim_web_site` | site versiyonu | site adı. Konum kolonları `site_` önekli, `dim_customer.state` ile çakışmasın diye | table |
+| `fct_events` | olay (tekilleştirilmiş) | tür, ürün, kullanıcı, oturum, fiyat | incremental (gün) |
+| `fct_sessions` | oturum | olay sayıları, huni bayrakları, satın alma tutarı | table |
+| `fct_session_products` | oturum × ürün | ürün bazında huni bayrakları | table |
+| `dim_rees_product` | ürün | kategori, marka | table |
 
-Ara katmanda iki model var:
-- `int_web_sales`: satış satırlarında NULL kalan sipariş seviyesindeki tarih ve
-  müşteriyi aynı siparişin diğer satırlarından dolduruyor ve `is_first_order`'ı
-  hesaplıyor.
-- `int_web_returns_with_sales`: iadeyi satışına bağlıyor.
+### Tasarım kararları
 
-## Tasarım kararları
+**7. `fct_events` incremental, güne göre.** `delete+insert`, `unique_key = event_date`.
+Her çalıştırma son yüklenen günü ve sonrasını yeniden işliyor: o günün satırları
+silinip yeniden ekleniyor. Böylece yarım yüklenmiş bir gün tamamlanıyor, tekrar
+oluşmuyor. Olay kimliği olmadığı için satır bazında `unique_key` kurulamazdı.
+Denemek için (tablo zaten doluysa ilk adımda `--full-refresh` şart; incremental
+çalıştırma tarihi geriye çekince satır silmez):
 
-### 1. `fct_web_sales` grain'i: sipariş × ürün
-Ham verideki en ince seviye bu. Bu seviyede hem satır bazlı metrikler (ciro, adet)
-hem de sipariş bazlı metrikler (`count(distinct order_number)`, ortalama sepet)
-hesaplanabiliyor. Sipariş seviyesinde ayrı bir fact tabloya şu an ihtiyaç yok,
-çünkü her siparişin tek müşterisi ve tek tarihi var. Bunu garanti etmek için ham
-veride satır bazında NULL kalan tarih ve müşteri, `int_web_sales`'te siparişin
-diğer satırlarından dolduruluyor. Bunu `assert_one_date_and_customer_per_order`
-testi kontrol ediyor. Sepet analizi önemli hale gelirse `fct_web_orders` eklenebilir.
+```powershell
+dbt build --full-refresh -s fct_events+ --vars "{rees_until: '2019-10-15'}"   # ilk 15 gün
+dbt build -s fct_events+                                                       # kalan günleri ekler
+```
 
-### 2. İadeler ayrı bir fact
-İade ayrı bir iş olayı. Kendi tarihi var, satıştan aylarca sonra gerçekleşebiliyor
-(medyan 182 gün). Bu yüzden iadeyi satış tablosuna kolon olarak eklemek iki
-soruna yol açardı:
-- `fct_web_sales` incremental olduğu için geç gelen iadeler eski satırlara hiç yazılmazdı.
-- "İade tarihine göre" analiz yapılamazdı.
+**8. Tekilleştirme.** Kaynakta birebir aynı satırlar var. `fct_events` `select
+distinct` ile tekilleştiriyor; `assert_events_deduplicated` testi fact'in satır
+sayısının ham verideki tekil satır sayısına eşit olduğunu kontrol ediyor.
 
-Bunun yerine `fct_web_returns` boyut anahtarlarını (ürün, müşteri, kampanya,
-**satış tarihi**) satıştan devralıyor. Böylece "kategori bazında iade oranı"
-hesaplanırken pay ve payda aynı kırılımda oluyor.
+**9. Oturum tabloları incremental değil.** Bir oturum gece yarısını geçebiliyor;
+günlük incremental bir oturum tablosu böyle oturumları ikiye bölerdi.
+`fct_sessions` her seferinde `fct_events`'ten yeniden kuruluyor.
 
-### 3. `dim_customer` neden SCD Type 2?
-Ham `customer` tablosu sadece güncel adresi tutuyor. Bir müşteri 2001'de Michigan'dan
-Indiana'ya taşınırsa, Type 1 bir boyutta 1998–2001 arasındaki Michigan siparişleri
-de geriye dönük olarak Indiana'ya yazılır. Bu da eyalet bazında geçmiş ciroyu
-değiştirir: geçen yılın raporu bugün tekrar çalıştırılınca farklı sonuç verir.
+**10. `fct_session_products` neden var?** Planda kategori ve marka kırılımlı
+dönüşüm metrikleri `fct_sessions` üzerinde tanımlıydı. Ama bir oturumda birçok
+kategoriden ürün görülebiliyor, yani oturum grain'inde "oturumun kategorisi"
+yok. Kategori hunisi oturum × ürün grain'inde tanımlı: "görüntülenen ürünlerin
+yüzde kaçı aynı oturumda satın alındı". Kategorisiz huni (oturumların yüzde
+kaçı satın almayla bitti) `fct_sessions`'tan.
 
-SCD2'de her taşınma yeni bir satır açıyor. Fact tablo, satış anında geçerli olan
-versiyona (`customer_key`) bağlanıyor. Böylece:
-- Eski siparişler eski eyalette kalıyor.
-- `customer_sk` ile müşterinin bütün geçmişi tek kişi olarak sayılabiliyor
-  (aktif müşteri, müşteri başına ciro).
-
-Uygulama ayrıntıları:
-- **Snapshot stratejisi `timestamp`.** `check` stratejisi `valid_from` olarak dbt'nin
-  çalıştığı anı (2026) yazardı. O zaman 1998–2003 satışları hiçbir değişikliği
-  "görmezdi". Bunun yerine `simulate_changes.py` taşınma tarihini
-  `raw.customer_updates` tablosuna yazıyor, `stg_customer.updated_at` de bu
-  tarihten türetiliyor. Böylece taşınma geçmiş bir tarihte (ör. 2001-07-01)
-  gerçekleşmiş gibi modellenebiliyor.
-- İlk versiyonun `valid_from`'u 1900-01-01'e çekiliyor. Böylece müşteri hiçbir
-  versiyona düşmeden satış yapmış olamıyor.
-- Aralıklar yarı açık: `[valid_from, valid_to)`. Taşınma günündeki satış yeni
-  versiyona düşüyor. Güncel versiyonun `valid_to` değeri 9999-12-31.
-- Bilinen bir sınırlama var: geçmiş tarihli bir değişiklik geldiğinde incremental
-  `fct_web_sales` içindeki eski satırların `customer_key`'i eskiyor. Bu durumda
-  `dbt build --full-refresh -s dim_customer+` çalıştırmak gerekiyor. Bu komut
-  `dim_customer`'ı ve ona bağlı iki fact'i birlikte yeniden kuruyor. Unutulursa
-  `assert_fact_customer_version_point_in_time` testi hata veriyor. Gerçek bir
-  sistemde değişiklikler "bugün" tarihli geleceği için bu sorun olmaz.
-
-### 4. Bilinmeyen üye (-1)
-TPC-DS yabancı anahtarlarda kasıtlı NULL bırakıyor. Inner join bu satırları sessizce
-düşürür, ciro da eksik çıkar. Her boyuta `-1 / 'Unknown'` satırı ekledik ve
-fact'teki NULL anahtarları -1 yaptık. Sonuç olarak:
-- Fact ile ham veri satır ve tutar olarak birebir tutuyor
-  (`tests/assert_sales_reconcile_with_raw.sql`).
-- `relationships` testleri NULL istisnası olmadan geçiyor.
-- Metrik katmanı boyutlara güvenle inner join yapabiliyor.
-
-### 5. Ciro tanımı: `net_paid`
-"Ciro" = `net_paid` = brüt satış − kupon. Vergi ve kargo hariç. Bu tercih metrik
-katmanında (`metrics.yml`) tek bir yerde tanımlanacak. Ajanın her soruda aynı
-tanımı kullanması projenin ana fikri.
-
-İade tutarı kupon öncesi olduğu için iade oranı tanımında dikkat gerekiyor.
-`iade / net ciro` oranı yaklaşık %11 şişik çıkıyor
-([data_dictionary.md](data_dictionary.md), tuzak 1).
-
-### 6. `fct_web_sales` neden incremental?
-Satışlar sadece ekleniyor (append-only) ve tarih sırasıyla geliyor. Her
-çalıştırmada sadece en son `sold_date_sk`'den sonraki satırlar işleniyor.
-`unique_key = [order_number, item_sk]` sayesinde aynı satır iki kez gelirse
-çoğalmıyor, güncelleniyor (delete+insert). `fct_web_returns` ise tam tablo, çünkü
-iadeler eski satışlara geç geliyor.
+**11. Fiyat fact'te.** Kategori ve marka ürün başına sabit, fiyat ise ay içinde
+değişiyor. Bu yüzden fiyat olayın üzerinde, kategori/marka boyutta.
 
 ## Testler
 
 | Tür | Ne kontrol ediyor |
 |---|---|
 | `unique` / `not_null` | tüm birincil anahtarlar |
-| `unique_combination_of_columns` (kendi generic testimiz) | fact grain'i: (order_number, item_sk) |
+| `unique_combination_of_columns` (kendi generic testimiz) | bileşik grain'ler |
 | `relationships` | fact'lerdeki her anahtar boyutta var |
-| `accepted_values` | kategori ve kampanya kanalı değerleri |
-| `assert_net_paid_non_negative` | ciro negatif olamaz |
-| `assert_return_not_exceeding_sale` | iade adedi/tutarı satışını aşamaz |
-| `assert_no_returns_dropped` | iade join'i satır kaybettirmiyor |
-| `assert_sales_reconcile_with_raw` | fact = ham veri (satır sayısı ve ciro) |
-| `assert_dim_customer_scd2_valid` | her müşteride tek güncel versiyon, aralıklarda boşluk/çakışma yok |
-| `assert_dim_customer_matches_snapshot` | snapshot'taki her versiyon dim_customer'a ulaşmış |
-| `assert_fact_customer_version_point_in_time` | fact'lerdeki customer_key satış tarihinde geçerli versiyon, iade ile satışı aynı versiyonda |
-| `assert_one_date_and_customer_per_order` | her siparişin tek tarihi ve tek müşterisi var (sipariş sayıları kırılımlarda doğru toplanır) |
+| `accepted_values` | sipariş durumu, yorum puanı, `event_type` (view/cart/purchase) |
+| `assert_item_price_positive` | fiyat > 0, kargo ≥ 0 |
+| `assert_delivery_not_before_purchase` | teslim tarihi sipariş tarihinden önce olamaz |
+| `assert_shipped_not_before_purchase` (warn) | kargo tarihi; bilinen 166 kaynak hatası |
+| `assert_order_items_reconcile_with_raw` | fact = ham veri (satır ve tutar) |
+| `assert_orders_reconcile_with_items` | sipariş toplamları kalemlerle tutuyor, sipariş kaybı yok |
+| `assert_dim_customer_scd2_valid` | tek güncel versiyon, aralıklarda boşluk/çakışma yok |
+| `assert_order_customer_version_point_in_time` | sipariş, versiyonunun geçerlilik aralığında |
+| `assert_event_price_non_negative` | olay fiyatı negatif olamaz |
+| `assert_events_deduplicated` | fact = ham verideki tekil olaylar |
+| `assert_sessions_reconcile_with_events` | oturum tabloları olay sayısını birebir taşıyor |

@@ -1,7 +1,9 @@
-# Veri ve modelleme (1-3. hafta) - test edilen sürümler
+# Python >= 3.11
+# Veri ve modelleme - test edilen sürümler
 duckdb==2.0.1
 dbt-core==1.12.7
 dbt-duckdb==1.11.1
+kagglehub==1.0.3
 
 # Ajan, doğrulama ve testler (5. haftadan itibaren kullanılacak)
 sqlglot==30.35.0

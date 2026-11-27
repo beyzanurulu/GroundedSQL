@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: olist
+    schema: raw_olist
+    description: >
+      Olist Brazilian E-Commerce Public Dataset (Kaggle, CC BY-NC-SA 4.0).
+      Brezilya'daki bir pazaryerinin 2016-09 ile 2018-10 arasındaki ~100 bin
+      siparişi, anonimleştirilmiş. scripts/load_raw.py ile yüklenir.
+    tables:
+      - name: orders
+        description: Bir satır = bir sipariş.
+      - name: customers
+        description: >
+          Bir satır = bir siparişin müşteri kaydı. customer_id siparişe özeldir;
+          kişiyi customer_unique_id tanımlar. Adres sipariş anındaki adrestir.
+      - name: order_items
+        description: Bir satır = siparişteki bir ürün adedi (order_id, order_item_id).
+      - name: order_payments
+        description: Bir satır = bir ödeme (order_id, payment_sequential).
+      - name: order_reviews
+        description: Bir satır = bir yorum. review_id tek başına benzersiz değil.
+      - name: products
+      - name: sellers
+      - name: product_category_name_translation
+      - name: geolocation
+        description: Posta kodu öneki -> koordinat. Şu an modellerde kullanılmıyor.

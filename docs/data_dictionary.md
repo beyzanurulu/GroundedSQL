@@ -1,147 +1,189 @@
-# Veri sözlüğü: ham TPC-DS web kanalı
+# Veri sözlüğü
 
-Bu dosya 1. haftanın çıktısı: hangi tablonun neyi temsil ettiği (grain), tabloların
-nasıl bağlandığı ve veride karşılaşılan tuzaklar. Rakamlar `sf=1` içindir ve
-`scripts/generate_data.py 1` ile üretilmiştir.
+İki gerçek veri seti var ve **birbirine bağlanmıyorlar**: ortak müşteri, ürün ya da
+dönem yok. Ajan iki alanı birleştiren bir soruya "bu veriler bağlı değil" demeli.
 
-## Tablolar ve grain
+| Alan | Veri seti | Dönem | Ham şema |
+|---|---|---|---|
+| `orders` | Olist Brazilian E-Commerce (Kaggle, CC BY-NC-SA 4.0) | 2016-09 .. 2018-10 | `raw_olist` |
+| `behavior` | REES46 multi-category store, 2019 Ekim (Kaggle) | 2019-10-01 .. 2019-10-31 | `raw_rees` |
 
-| Tablo | Satır (sf=1) | Grain: bir satır = | Birincil anahtar |
+Rakamlar `scripts/load_raw.py` ile yüklenen tam veriye aittir ve sorguyla doğrulandı.
+
+---
+
+## Olist
+
+Brezilya'daki bir pazaryeri: müşteri siparişi verir, siparişteki ürünleri farklı
+satıcılar gönderebilir, kargo ve yorum süreci Olist üzerinden yürür.
+
+### Tablolar ve grain
+
+| Tablo | Satır | Bir satır = | Birincil anahtar |
 |---|---:|---|---|
-| `web_sales` | 719.384 | bir siparişteki bir ürün (sipariş satırı) | (`ws_order_number`, `ws_item_sk`) |
-| `web_returns` | 71.763 | bir iade edilen sipariş satırı | (`wr_order_number`, `wr_item_sk`) |
-| `customer` | 100.000 | bir müşteri (sadece güncel hali) | `c_customer_sk` |
-| `customer_address` | 50.000 | bir adres | `ca_address_sk` |
-| `item` | 18.000 | bir ürünün bir **versiyonu** | `i_item_sk` |
-| `date_dim` | 73.049 | bir gün (1900–2100) | `d_date_sk` |
-| `promotion` | 300 | bir kampanya | `p_promo_sk` |
-| `web_site` | 30 | bir web sitesinin bir **versiyonu** | `web_site_sk` |
+| `orders` | 99.441 | bir sipariş | `order_id` |
+| `customers` | 99.441 | bir siparişin müşteri kaydı | `customer_id` |
+| `order_items` | 112.650 | siparişteki **bir ürün adedi** | (`order_id`, `order_item_id`) |
+| `order_payments` | 103.886 | bir ödeme | (`order_id`, `payment_sequential`) |
+| `order_reviews` | 99.224 | bir yorum | (`review_id`, `order_id`) |
+| `products` | 32.951 | bir ürün | `product_id` |
+| `sellers` | 3.095 | bir satıcı | `seller_id` |
+| `product_category_name_translation` | 71 | bir kategori çevirisi | `product_category_name` |
+| `geolocation` | 1.000.163 | posta kodu öneki için bir koordinat (tekrarlı) | yok |
 
-Bunların hepsi sorguyla doğrulandı. Örneğin (`ws_order_number`, `ws_item_sk`)
-ikilisinde hiç tekrar yok.
-
-Siparişler hakkında:
-- 60.000 sipariş var ve sipariş başına ortalama 12 satır düşüyor (en az 8, en fazla 16).
-- NULL olmayan değerlere bakınca her siparişin tek bir müşterisi ve tek bir satış
-  tarihi var. Ama bazı satırlarda bu değerler NULL: 188 siparişin en az bir
-  satırında tarih, 167 siparişin en az bir satırında müşteri boş. Bu satırlar
-  doğrudan "bilinmiyor" (-1) yapılırsa sipariş ikiye bölünür ve yıl bazında
-  sipariş sayılarının toplamı 60.000 yerine 60.188 çıkar. Bu yüzden
-  `int_web_sales` bu değerleri aynı siparişin diğer satırlarından dolduruyor.
-  Kampanya (`ws_promo_sk`) ve site (`ws_web_site_sk`) ise satır seviyesinde,
-  yani aynı siparişte farklı olabiliyor.
-
-## İlişkiler
+### İlişkiler
 
 ```
-web_sales.ws_sold_date_sk      -> date_dim.d_date_sk
-web_sales.ws_item_sk           -> item.i_item_sk
-web_sales.ws_bill_customer_sk  -> customer.c_customer_sk
-web_sales.ws_bill_addr_sk      -> customer_address.ca_address_sk
-web_sales.ws_promo_sk          -> promotion.p_promo_sk
-web_sales.ws_web_site_sk       -> web_site.web_site_sk
-
-web_returns.(wr_order_number, wr_item_sk) -> web_sales.(ws_order_number, ws_item_sk)
-web_returns.wr_returned_date_sk           -> date_dim.d_date_sk
-web_returns.wr_returning_customer_sk      -> customer.c_customer_sk
-
-customer.c_current_addr_sk     -> customer_address.ca_address_sk
+orders.customer_id          -> customers.customer_id        (1:1)
+customers.customer_unique_id = kişi                          (96.096 kişi)
+order_items.order_id        -> orders.order_id
+order_items.product_id      -> products.product_id
+order_items.seller_id       -> sellers.seller_id
+order_payments.order_id     -> orders.order_id
+order_reviews.order_id      -> orders.order_id
+products.product_category_name -> product_category_name_translation
 ```
 
-Her iadenin eşleşen bir satışı var, yani sahipsiz iade yok.
+Yetim kayıt yok: her ürün satırının ürünü ve satıcısı var.
 
-## Tutar kolonları
+### Tuzaklar
 
-Bir satış satırı için tutarlar şöyle bağlanıyor:
+1. **`customer_id` kişi değil, sipariş.** Her siparişe yeni bir `customer_id`
+   verilmiş (99.441 sipariş, 99.441 `customer_id`). Kişiyi `customer_unique_id`
+   tanımlıyor (96.096 kişi). "Müşteri sayısı" `customer_id` ile sayılırsa
+   tekrar eden müşteriler ayrı kişi sayılır.
+   - Müşterilerin %97'si tek sipariş vermiş (93.099 kişi). Tekrar eden 2.997 kişi var.
+2. **Adres sipariş anındaki adres; bu yüzden SCD2 gerçek.** Aynı kişinin farklı
+   siparişleri farklı adreslerden gelebiliyor: 252 kişide toplam 259 adres
+   değişikliği var, bunların 40'ı eyalet değişikliği (39 kişi). 3 kişi eski adresine
+   dönmüş (A → B → A). Versiyon (posta kodu öneki, şehir, eyalet) üçlüsüyle
+   tanımlı; 259 değişikliğin 3'ü aynı posta kodu ve eyalette sadece şehir adının
+   değişmesi (ör. guara ↔ brasilia, 71065 DF). Posta kodu öneki 5 hane ve kaba
+   olduğu için bunları da değişiklik sayıyoruz. Aynı anda (aynı saniyede) farklı adreslerden verilmiş sipariş yok,
+   yani versiyon sırası belirsiz değil.
+3. **Teslim tarihi her zaman güvenilir değil.**
+   - 8 siparişin durumu `delivered` ama teslim tarihi boş.
+   - 6 iptal siparişin teslim tarihi dolu.
+   - `shipped`, `invoiced`, `processing` gibi durumlarda teslim tarihi doğal olarak boş.
+   - Karar: `fct_orders.delivered_at` sadece `order_status = 'delivered'` olanlarda
+     tutuluyor. Teslim metrikleri (`is_late`, `delivery_days`) teslim edilmemiş
+     siparişlerde NULL; oranlar bu siparişler hariç tutularak hesaplanmalı.
+     Teslim edilmiş ve tarihi olan 96.470 sipariş var.
+4. **Tahmini teslim tarihinde saat yok.** `order_estimated_delivery_date` hep 00:00.
+   Teslim zamanı (saatli) bununla doğrudan karşılaştırılırsa tahmini günde teslim
+   edilenler de "geç" sayılır: 7.826 geç (teslim edilmiş siparişlerde). Doğrusu tarih bazında karşılaştırmak:
+   6.534 geç (teslim edilenlerin %6,77'si).
+5. **Kargo tarihi sipariş tarihinden önce olabiliyor.** 166 siparişte
+   `order_delivered_carrier_date < order_purchase_timestamp` (kaynak hatası).
+   Teslim metriklerinde kargo tarihini kullanmıyoruz; bir `warn` testi sayıyı izliyor.
+6. **Ürün satırı olmayan siparişler.** 775 siparişin hiç ürünü yok (603 `unavailable`,
+   164 `canceled`, ...). `fct_orders`'ta tutuluyorlar ki iptal oranının paydası doğru
+   olsun; `fct_order_items`'ta doğal olarak yoklar.
+7. **`order_items` bir satır = bir adet.** Aynı üründen 3 tane alınırsa
+   `order_item_id` 1, 2, 3 olur. Adet kolonu yok, adet = satır sayısı. Siparişte
+   ortalama 1,14 satır, en fazla 21.
+8. **Bir siparişte birden fazla satıcı olabilir** (1.278 sipariş). Teslim tarihi
+   sipariş seviyesinde. "Satıcı bazında geç teslim" sorusu bu siparişleri her
+   satıcıya ayrı ayrı yazar; metrik katmanında bilinçli bir karar olarak not edilmeli.
+9. **Ödeme ≠ ürün + kargo.** Ürünü olan 576 siparişte ödenen toplam, ürün + kargo
+   toplamından farklı. 273'ünde fark tam 1 kuruş (taksit yuvarlaması); kalan 303
+   siparişte fark ortalama +9,5 R$, 277'si kredi kartı (taksit farkı). Ayrıca ürün
+   satırı olmayan 772 siparişin ödeme kaydı var.
+   GMV için `order_items.price`, tahsilat için `payment_value` kullanılmalı.
+   1 siparişin ödeme kaydı yok.
+10. **Yorumlar tekil değil.** 789 `review_id` birden fazla siparişte geçiyor ve 547
+    siparişin birden fazla yorumu var. 768 siparişin hiç yorumu yok. Siparişin
+    puanı olarak en son cevaplanan yorumu alıyoruz.
+11. **Kategori adları Portekizce, çeviri eksik.** 610 ürünün kategorisi boş
+    (`unknown`). Çeviri tablosunda 2 kategori yok (`pc_gamer`,
+    `portateis_cozinha_e_preparadores_de_alimentos`, toplam 13 ürün); bunları
+    `seeds/category_translation_missing.csv` ile tamamladık.
+12. **Dönemin uçları kesik.** 2016-09: 4, 2016-10: 324, 2016-11: 0, 2016-12: 1
+    sipariş (2016'da tek dolu ay Ekim); 2018-09 ve
+    2018-10: toplam 20 sipariş (çoğu iptal). Gerçek veri 2017-01 .. 2018-08 arası.
+    "2018 Eylül cirosu" ya da "2016'ya göre büyüme" gibi sorular yanıltıcı sonuç verir.
+13. **Ücretsiz kargo var.** 383 ürün satırında `freight_value = 0`. Fiyat hep pozitif
+    (en düşük 0,85 R$).
+14. **Kolon adında yazım hatası:** `product_name_lenght`, `product_description_lenght`.
+    Staging'de düzeltildi.
 
-```
-ws_ext_list_price   = adet × liste fiyatı
-- ws_ext_discount_amt                       (ürün indirimi)
-= ws_ext_sales_price  = adet × satış fiyatı   -> "brüt satış"  (sales_amount)
-- ws_coupon_amt                             (kupon)
-= ws_net_paid                               -> "net ciro"    (net_paid)
-+ ws_ext_tax, ws_ext_ship_cost              -> net_paid_inc_tax / _inc_ship / _inc_ship_tax
-ws_net_profit = ws_net_paid - ws_ext_wholesale_cost
-```
+---
 
-İadede `wr_return_amt` = `wr_return_quantity × ws_sales_price`. Üç değerin de
-bilindiği 66.974 iadenin hiçbirinde bu kural bozulmuyor. Kalan 4.789 iadede
-değerlerden en az biri NULL.
+## REES46
 
-## Tuzaklar
+Çok kategorili bir online mağazanın (elektronik ağırlıklı) tıklama akışı. Her satır
+bir kullanıcı olayı: ürün görüntüleme, sepete ekleme ya da satın alma.
 
-Metrik ve test yazarken bunları bilmek gerekiyor.
+### Tablo ve grain
 
-1. **İade tutarı kupon öncesi.** `wr_return_amt`, satışın `ws_net_paid` değerini
-   7.184 satırda aşıyor. Bunların 7.181'i kuponlu satış (3'ünde kupon NULL), yani
-   veri hatası değil. `ws_ext_sales_price` değerini ise hiçbir satırda aşmıyor.
-   - Test: "iade ≤ brüt satış" (`sales_amount`), "iade ≤ net_paid" değil.
-   - Metrik: iade tutarı net ciroya bölünürse oran %5,55 çıkıyor, brüt satışa
-     bölünürse %4,99. Yani `iade / net ciro` oranı yaklaşık %11 şişik. Bu sapma
-     kategoriler arasında hemen hemen aynı, bu yüzden sıralamayı bozmuyor ama
-     oranın kendisi yanıltıcı. 4. haftada iade oranı tanımlanırken pay ve payda
-     aynı tabanda olmalı.
-2. **Yabancı anahtarlarda ve tutarlarda kasıtlı NULL var.** `web_sales`'te her
-   kolonun yaklaşık %0,03'ü boş: `ws_sold_date_sk` 189, `ws_bill_customer_sk` 167,
-   `ws_promo_sk` 184, `ws_web_site_sk` 186, `ws_net_paid` 169 satırda. `web_returns`'te
-   bu oran çok daha yüksek, yaklaşık %4,4: `wr_returned_date_sk` 3.127,
-   `wr_returning_customer_sk` 3.138, `wr_return_quantity` 3.147, `wr_return_amt`
-   3.211 satırda boş.
-   - NULL anahtarlı satırlar inner join'de sessizce kaybolur. Marts katmanında
-     "bilinmeyen üye" (-1) kullandık. Sipariş seviyesindeki tarih ve müşteri ise
-     önce aynı siparişin diğer satırlarından dolduruluyor (yukarıya bak).
-   - Boş iade tutarları `sum()`'da düşer ve iade toplamını yaklaşık %2,4 eksik
-     gösterir. Adet ve fiyatın bilindiği 1.636 iadede tutarı yukarıdaki kuralla
-     dolduruyoruz (`is_return_amount_imputed`). 1.575 iadede tutar hâlâ bilinmiyor.
-3. **`item` ve `web_site` zaten SCD2.** 9.000 farklı `i_item_id` için 18.000 satır,
-   15 site için 30 satır var. Satışlar doğrudan versiyon anahtarına (`i_item_sk`)
-   bağlı. Ürün bazında saymak için `i_item_id` kullanılmalı.
-   - 50.333 satış (%7), satış tarihinde süresi dolmuş bir ürün versiyonuna bağlı.
-     Bu, TPC-DS'in rastgele üretiminden kaynaklanıyor. 5.666 ürün de versiyonlar
-     arasında kategori değiştiriyor. Biz kategoriyi satışın kaydettiği versiyondan
-     alıyoruz. Bu, ham veriyle birebir tutuyor ama her zaman "satış anındaki
-     kategori" anlamına gelmiyor.
-4. **`customer` sadece güncel adresi tutuyor.** Müşteri taşınırsa geçmiş
-   siparişleri de yeni eyalete yazılır. `dim_customer`'ın SCD2 olmasının sebebi bu.
-   - `ws_bill_addr_sk` neredeyse hiçbir satırda müşterinin güncel adresine eşit
-     değil (719.126 satır farklı). TPC-DS'te fatura adresi bağımsız ve rastgele.
-     Biz eyalet kırılımında müşterinin adresini (SCD2) kullanıyoruz.
-5. **İadeyi yapan müşteri çoğu zaman satın alan müşteri değil.** İadelerin 68.219'unda
-   (%95) `wr_returning_customer_sk` satışın müşterisinden farklı. Bu da rastgele
-   üretimden kaynaklanıyor. `fct_web_returns` müşteriyi satıştan alıyor.
-6. **Tarih aralığı.** Satışlar 1998-01-02 ile 2003-01-02 arasında. Yani 2003 sadece
-   2 gün (1.539 satır). İadeler 2003-12-21'e kadar uzanıyor. Satıştan iadeye
-   medyan süre 182 gün, en uzun süre 360 gün.
-   - "2003 cirosu" sorusu anlamsız derecede küçük bir sonuç döner. "Son tam yıl" 2002'dir.
-   - Her yılın Ağustos–Aralık dönemi ilk 7 ayın yaklaşık 2–3,5 katı.
-7. **Kâr negatif.** Satırların yaklaşık %61'inde `ws_net_profit < 0`, yani toplam
-   kâr her kategoride eksi. Bu sentetik veri; "kâr" metriği negatif çıkabilir ve
-   ajan bunu hata sanmamalı.
-8. **Promosyon verisi zayıf.** Kampanyalarda sadece `p_channel_dmail` 'Y' değeri
-   alıyor (158/300). Diğer kanalların hepsi 'N' ya da NULL. `p_purpose` neredeyse
-   hep 'Unknown', `p_discount_active` hep 'N'. Bunun yanında satışların neredeyse
-   hepsinde bir `ws_promo_sk` var.
-   - "Kampanyalı satış payı" metriğini `promo_sk IS NOT NULL` ile tanımlamak
-     yaklaşık %100 verir, yani anlamsız. Daha anlamlı adaylar şunlar: kuponlu satış
-     payı (`coupon_amount > 0`, satırların %19,6'sı) ya da `channel = 'direct_mail'`
-     olan kampanyaların payı.
-9. **Kategori NULL olabilir.** 43 ürünün kategorisi yok. `dim_item`'da bunları 'Unknown'
-   olarak gösteriyoruz.
-10. **Eksik eyalet.** 1.550 adresin eyaleti NULL. Eyalet kırılımında 'Unknown' bir
-    eyalet gibi listeleniyor.
-11. **Müşterilerin yarısı web'den hiç alışveriş yapmamış.** 100.000 müşterinin 54.839'u
-    `web_sales`'te yok (diğer kanalları kullanıyorlar). "Aktif müşteri" metriği bu
-    yüzden satış tablosundan sayılmalı, `customer`'dan değil.
-12. **`c_first_sales_date_sk` web'deki ilk alışverişi göstermiyor.** Bu kolon, 45.161
-    web müşterisinin sadece 8'inde web'deki ilk satış tarihine eşit. 11.469 müşteride
-    ilk web alışverişinden sonraki bir tarih, 1.569 müşteride NULL. "Yeni müşteri"
-    için kullanılmamalı. Bunun yerine `fct_web_sales.is_first_order` var.
-    - Veri 1998'de başladığı için 1998'in "yeni" müşterileri şişik görünüyor: yıllara
-      göre ilk web siparişi 1998'de 11.309, 1999'da 10.003, 2000'de 8.759, 2001'de
-      8.100, 2002'de 6.909. 1998'den önce alışveriş yapmış biri de 1998'de "yeni"
-      sayılıyor (sol sansür).
+| Tablo | Satır | Bir satır = | Birincil anahtar |
+|---|---:|---|---|
+| `events` | 42.448.764 | bir olay | yok (birebir tekrarlar var) |
 
-## Keşif sorguları
+Kolonlar: `event_time` (UTC), `event_type` (view / cart / purchase), `product_id`,
+`category_id`, `category_code`, `brand`, `price`, `user_id`, `user_session`.
 
-10 sorgu [sql/exploration.sql](../sql/exploration.sql) içinde. Hepsini şöyle çalıştırabilirsin:
-`python scripts/run_sql.py sql/exploration.sql`
+### Tuzaklar
+
+Ayda 3,02 milyon kullanıcı, 9,24 milyon oturum, 166.794 ürün. Olayların %96'sı
+görüntüleme (40,8 M), %2,2'si sepete ekleme (0,93 M), %1,7'si satın alma (0,74 M).
+Günlük 1,13-1,64 milyon olay.
+
+1. **Olay kimliği yok, birebir tekrarlar var.** 30.220 satır, bütün kolonlarıyla
+   başka bir satırın aynısı. Bunların 28.073'ü sepete ekleme: büyük ihtimalle aynı
+   saniyede çift tıklama. Aynı saniyede gerçekten iki adet eklenmiş olsa da bunu
+   ayırt edecek bir kolon yok; tekilleştiriyoruz. `fct_events` 42.418.544 satır.
+   Sepet sayılarına etkisi ~%3.
+2. **Kategori ve marka çoğu zaman boş.** Olayların %31,8'inde `category_code`,
+   %14,4'ünde `brand` boş. Ürün bazında: 166.794 ürünün 93.644'ünde kategori,
+   43.593'ünde marka yok. İkisi de `unknown` olarak gösteriliyor. "Kategori
+   bazında dönüşüm" sorularında `unknown` görüntülemelerin üçte birine yakın;
+   sonucu yorumlarken bunu söylemek gerekiyor.
+   - `category_id` her zaman dolu ama numerik; anlamlı isim sadece `category_code`'da.
+3. **Kategori ürün başına sabit, marka neredeyse sabit.** Her ürünün tek bir
+   `category_id` / `category_code` değeri var. 137 ürünün markası ay içinde
+   değişiyor; en son görüleni alıyoruz. Fiyat ise 57.550 üründe değişiyor, bu
+   yüzden olayın üzerinde.
+4. **Satın almaların yarısından fazlası sepetsiz.** Satın alma içeren 629.560
+   oturumun 337.699'unda (%54) sepete ekleme olayı yok ("hemen al" akışı ya da
+   eksik kayıt). Bu yüzden huni view → cart → purchase diye katı sırayla
+   tanımlanırsa satın almaların yarısı kaybolur. Metrikler her adımı bağımsız
+   bayrakla tanımlıyor (`has_cart`, `has_purchase`).
+   - Sepet terk oranı = sepete ekleme olan oturumlardan satın almasız bitenlerin
+     payı: %49,07.
+5. **Oturum kimliği iki olayda boş.** `fct_events`'te duruyorlar, oturum
+   tablolarına alınmıyorlar.
+6. **Oturumlar günü aşabiliyor, bazıları birden fazla kullanıcıya ait.** 29.606
+   oturum gece yarısını geçiyor; oturumun tarihi ilk olayın günü. 348 oturumda
+   birden fazla `user_id` var; oturumun kullanıcısı ilk olaydaki kullanıcı.
+7. **Fiyat 0 olan olaylar.** 68.670 olayda fiyat 0 (68.521 görüntüleme, 149 sepet,
+   hiç satın alma yok). Negatif fiyat yok.
+8. **Zaman UTC.** `event_time` "2019-10-01 00:00:04 UTC" biçiminde metin; yüklerken
+   timestamp'e çeviriyoruz, saat dilimi dönüşümü yapmıyoruz. Gün sınırları UTC'ye göre.
+9. **Sepet olayları bazı günlerde eksik kaydedilmiş görünüyor.** Günlük satın
+   alma sayısı ay boyunca 19-31 bin arasında dengeli. Sepete ekleme / satın alma
+   oranı ise iki ayrı seviyede: 4-6 ve 14-27 Ekim'de (17 gün) 1,4-1,8; kalan 14
+   günde 0,78-0,97. Yani bu 14 günde satın almadan daha az sepete ekleme var.
+   Gerçek kullanıcı davranışı bu kadar keskin ve günü gününe değişmez; büyük
+   ihtimalle sepet olayının izlenmesi (tracking) o günlerde farklı çalışıyor.
+   - Sonuç: sepet içeren metrikler (sepet terk oranı, sepete ekleme oranı) günler
+     arasında karşılaştırılabilir değil; aylık değer iki farklı ölçümün karışımı.
+     Satın alma ve görüntüleme metrikleri bundan etkilenmiyor.
+   - Ajan sepet metriklerinde bu uyarıyı vermeli; metrik tanımına not olarak eklenecek.
+10. **Dönem tek ay.** Sadece 2019 Ekim. "Geçen aya göre büyüme" ya da "Kasım"
+   soruları cevaplanamaz; ajan bunu söylemeli.
+
+### Davranış metrikleri için temel değerler
+
+| | Değer |
+|---|---:|
+| Oturum | 9.244.421 |
+| Sepete ekleme olan oturum | %6,20 |
+| Satın alma olan oturum | %6,81 |
+| Görüntüleme olan oturumların satın almayla bitme oranı | %6,80 |
+| Sepet terk oranı (tuzak 9'a bak) | %49,07 |
+| Görüntülenen ürünün aynı oturumda satın alınma oranı | %2,48 |
+| Satın alma tutarı (ay toplamı) | 229,9 milyon |
+
+Kategori bazında görüntülenen ürünün satın alınma oranı en yüksek `electronics`'te
+(%3,88), en düşük `apparel`'da (%0,60).

@@ -1,5 +1,6 @@
 # dbt bu dosyayı, komutu çalıştırdığın klasörde (analytics/) bulur.
 # Veritabanı yolunu DUCKDB_PATH ortam değişkeniyle değiştirebilirsin (CI'da faydalı).
+# Göreli yol analytics/ klasörüne göre çözülür; scripts/ altındaki araçlar da aynı kuralı kullanır.
 grounded_sql:
   target: dev
   outputs:

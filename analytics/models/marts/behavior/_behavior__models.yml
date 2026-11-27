@@ -1,0 +1,68 @@
+version: 2
+
+models:
+  - name: fct_events
+    description: >
+      Bir satır = bir olay (tekilleştirilmiş). Incremental, güne göre
+      (delete+insert, unique_key = event_date).
+    columns:
+      - name: event_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [view, cart, purchase]
+      - name: event_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date
+      - name: product_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_rees_product')
+                field: product_id
+      - name: user_id
+        description: Kullanıcı. PII sayılır.
+        data_tests: [not_null]
+
+  - name: fct_sessions
+    description: Bir satır = bir oturum. Kategori yok; kategori hunisi için fct_session_products.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+      - name: session_date
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date
+
+  - name: fct_session_products
+    description: Bir satır = oturumda etkileşilen bir ürün. Kategori/marka hunisi bu grain'de.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [session_id, product_id]
+    columns:
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_rees_product')
+                field: product_id
+
+  - name: dim_rees_product
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+      - name: category
+        description: category_code'un ilk parçası (ör. electronics). Boşsa 'unknown'.
+        data_tests: [not_null]
+      - name: brand
+        description: Boşsa 'unknown'.
+        data_tests: [not_null]

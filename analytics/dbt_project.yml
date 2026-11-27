@@ -6,10 +6,17 @@ profile: grounded_sql
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-snapshot-paths: ["snapshots"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # fct_events incremental demosu: bu tarihe kadar olan olayları yükle.
+  # dbt build --full-refresh -s fct_events+ --vars "{rees_until: '2019-10-15'}"  -> ilk yarı
+  # dbt build -s fct_events+                                                      -> kalanı ekler
+  # Tarihi geriye çekmek satır silmez; bunun için --full-refresh gerekir.
+  rees_until: "2099-12-31"
 
 models:
   grounded_sql:
@@ -22,6 +29,10 @@ models:
     marts:
       +schema: marts
       +materialized: table
+
+seeds:
+  grounded_sql:
+    +schema: seeds
 
 data_tests:
   grounded_sql:

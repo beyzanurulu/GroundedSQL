@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: rees
+    schema: raw_rees
+    description: >
+      REES46 "eCommerce behavior data from multi category store" (Kaggle), sadece
+      2019 Ekim. Çok kategorili bir online mağazanın görüntüleme, sepete ekleme ve
+      satın alma olayları. raw_rees.events, data/rees46/2019-Oct.parquet dosyasına
+      bakan bir view (scripts/load_raw.py).
+    tables:
+      - name: events
+        description: Bir satır = bir olay. Olay kimliği yok; birebir tekrar eden satırlar var.
