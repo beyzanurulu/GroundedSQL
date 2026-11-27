@@ -1,0 +1,528 @@
+# GroundedSQL metrik katmanı
+#
+# Ajan SQL yazmaz: bu dosyadan bir metrik, en fazla birkaç boyut ve filtre seçer.
+# SQL'i derleyici (agent/compiler.py, 6. hafta) buradan üretir:
+#
+#   select <boyutlar>, <metrik.expression> as <metrik.name>
+#   from <model.relation> as f
+#   [join <boyut modeli> on <models.<model>.joins.<boyut modeli>>]   -- sadece gerekirse
+#   where <metrik.filter> and <tarih aralığı: f.<time_column>> and <kullanıcı filtreleri>
+#   group by <boyutlar>
+#
+# Kurallar:
+# - Bir metrik tek bir modelden (fact) hesaplanır. Boyutlar o modelin join'leriyle
+#   ulaşılabilen modellerden gelir ve metriğin `dimensions` listesinde olmalıdır.
+# - Her metrik ve her model bir domain'e aittir. İki domain aynı sorguda kullanılamaz:
+#   Olist (orders) ve REES46 (behavior) verileri birbirine bağlı değil.
+# - Zaman boyutları (year, year_month, ...) dim_date'ten, metriğin time_column'u
+#   üzerinden gelir. Her metrikte kullanılabilir.
+# - `additive: true` olan metrik boyutlara göre bölünüp toplanınca toplamı verir.
+#   false olanlar (oran, ortalama, distinct sayım) toplanmaz.
+# - Bir eş anlamlı iki domain'de geçiyorsa (ör. "ciro": gmv / purchase_revenue) ve
+#   sorudaki tarih domain'i belirlemiyorsa ajan hangi veri setinin kastedildiğini sorar.
+# - İstenen dönem domain'in data_start..data_end aralığının tamamen dışındaysa ajan
+#   "veri dönemi dışı" der; reliable aralığını kısmen aşıyorsa "kısmi dönem" uyarısı verir.
+#   Yıl/çeyrek kırılımında kısmi gruplar da (2016, 2018) uyarıyla gösterilir.
+#
+# Tablo kısaltması: fact her zaman `f`, boyut modelleri kendi adlarıyla (dim_product ...).
+
+version: 1
+
+domains:
+  orders:
+    description: >
+      Olist: Brezilya'da bir pazaryeri. Siparişler, ürünler, satıcılar, teslimat ve
+      müşteri yorumları. Tutarlar Brezilya reali (BRL, R$).
+    currency: BRL
+    data_start: "2016-09-04"
+    data_end: "2018-10-17"
+    # Sürekli veri bu aralıkta. Dışında 349 sipariş var (çoğu 2016-10), 2016-11 boş,
+    # 2018-09 ve 2018-10 neredeyse tamamen iptal. Büyüme ve trend soruları bu aralıkla.
+    reliable_start: "2017-01-01"
+    reliable_end: "2018-08-31"
+    caveats:
+      - "2016 ve 2018 kısmi yıllar: 2016 sadece Eylül-Aralık (çoğu Ekim), 2018 Ağustos sonunda bitiyor. Yıllık karşılaştırmada aynı ayları kıyasla (ör. 2017-01..08 ile 2018-01..08). 2018-Q3 sadece Temmuz-Ağustos."
+  behavior:
+    description: >
+      REES46: çok kategorili (elektronik ağırlıklı) bir online mağazanın tıklama akışı.
+      Ürün görüntüleme, sepete ekleme ve satın alma olayları, oturumlar. Sadece 2019 Ekim.
+      Para birimi kaynakta belirtilmemiş.
+    currency: null
+    data_start: "2019-10-01"
+    data_end: "2019-10-31"
+    reliable_start: "2019-10-01"
+    reliable_end: "2019-10-31"
+    caveats:
+      - "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
+
+models:
+  # ---- orders ----
+  fct_orders:
+    domain: orders
+    relation: marts.fct_orders
+    grain: bir sipariş
+    primary_key: [order_id]
+    time_column: order_date
+    joins:
+      dim_customer: "f.customer_key = dim_customer.customer_key"
+
+  fct_order_items:
+    domain: orders
+    relation: marts.fct_order_items
+    grain: siparişteki bir ürün adedi
+    primary_key: [order_id, order_item_id]
+    time_column: order_date
+    joins:
+      dim_customer: "f.customer_key = dim_customer.customer_key"
+      dim_product: "f.product_id = dim_product.product_id"
+      dim_seller: "f.seller_id = dim_seller.seller_id"
+
+  dim_customer:
+    domain: orders
+    relation: marts.dim_customer
+    grain: müşterinin bir adres versiyonu (SCD2)
+    primary_key: [customer_key]
+
+  dim_product:
+    domain: orders
+    relation: marts.dim_product
+    grain: bir ürün
+    primary_key: [product_id]
+
+  dim_seller:
+    domain: orders
+    relation: marts.dim_seller
+    grain: bir satıcı
+    primary_key: [seller_id]
+
+  # ---- behavior ----
+  fct_events:
+    domain: behavior
+    relation: marts.fct_events
+    grain: bir olay (görüntüleme, sepete ekleme ya da satın alma)
+    primary_key: null
+    time_column: event_date
+    joins:
+      dim_rees_product: "f.product_id = dim_rees_product.product_id"
+
+  fct_sessions:
+    domain: behavior
+    relation: marts.fct_sessions
+    grain: bir oturum
+    primary_key: [session_id]
+    time_column: session_date
+    joins: {}
+
+  fct_session_products:
+    domain: behavior
+    relation: marts.fct_session_products
+    grain: bir oturumda etkileşilen bir ürün
+    primary_key: [session_id, product_id]
+    time_column: session_date
+    joins:
+      dim_rees_product: "f.product_id = dim_rees_product.product_id"
+
+  dim_rees_product:
+    domain: behavior
+    relation: marts.dim_rees_product
+    grain: bir ürün
+    primary_key: [product_id]
+
+  # ---- ortak takvim ----
+  dim_date:
+    domain: shared
+    relation: marts.dim_date
+    grain: bir gün
+    primary_key: [date]
+
+# Zaman boyutları: her metrikte, "dim_date.date = f.<time_column>" join'iyle.
+time_dimensions:
+  date:        {column: dim_date.date,         description: gün}
+  week:        {column: dim_date.week_start,   description: haftanın pazartesisi}
+  year_month:  {column: dim_date.year_month,   description: "ay, '2018-03' biçiminde"}
+  year_quarter: {column: dim_date.year_quarter, description: "çeyrek, '2017-Q4' biçiminde"}
+  year:        {column: dim_date.year,         description: yıl}
+  month:       {column: dim_date.month,        description: "ay numarası (1-12), yıllar arası birleşik"}
+  day_of_week: {column: dim_date.day_name,     description: "haftanın günü (Monday ...)"}
+  is_weekend:  {column: dim_date.is_weekend,   description: hafta sonu mu}
+
+dimensions:
+  # ---- orders ----
+  customer_state:
+    domain: orders
+    column: dim_customer.customer_state
+    description: Müşterinin sipariş anındaki eyaleti (iki harf, ör. SP, RJ). SCD2.
+  customer_city:
+    domain: orders
+    column: dim_customer.customer_city
+    description: >
+      Müşterinin sipariş anındaki şehri (küçük harf, aksansız, ör. sao paulo). Şehir
+      adları eyaletler arasında tekrar edebiliyor (162 ad); küçük şehirlerde eyaletle birlikte grupla.
+  seller_state:
+    domain: orders
+    column: dim_seller.seller_state
+    description: Satıcının eyaleti.
+  seller_city:
+    domain: orders
+    column: dim_seller.seller_city
+    description: Satıcının şehri.
+  seller_id:
+    domain: orders
+    column: f.seller_id
+    models: [fct_order_items]
+    description: >
+      Satıcı kimliği (anonim hash). Satıcı sıralamaları için. "En iyi satıcı" belirsizdir
+      (ciro, sipariş sayısı, adet, geç teslim oranı ya da puan olabilir); ajan hangisi olduğunu sorar.
+  product_category:
+    domain: orders
+    column: dim_product.product_category
+    description: Ürün kategorisi, İngilizce (ör. health_beauty). Kategorisi olmayanlar 'unknown'.
+  order_status:
+    domain: orders
+    column: f.order_status
+    models: [fct_orders, fct_order_items]
+    description: >
+      delivered, shipped, canceled, unavailable, invoiced, processing, created, approved.
+      realized_order filtreli metriklerde (gmv, order_count, ...) canceled ve unavailable
+      zaten hariç; bu değerlerle filtrelemek boş sonuç verir. İptaller için
+      canceled_order_count ya da cancellation_rate.
+  delivery_status:
+    domain: orders
+    column: f.delivery_status
+    models: [fct_orders, fct_order_items]
+    description: on_time, late ya da not_delivered.
+  payment_type:
+    domain: orders
+    column: f.primary_payment_type
+    models: [fct_orders, fct_order_items]
+    description: >
+      Siparişin en büyük tutarlı ödeme yöntemi (credit_card, boleto, voucher, debit_card,
+      not_defined). 1 siparişte ödeme kaydı yok (NULL).
+
+  # ---- behavior ----
+  category:
+    domain: behavior
+    column: dim_rees_product.category
+    description: Üst kategori (electronics, appliances, ...). Ürünlerin %56'sında 'unknown'.
+  category_code:
+    domain: behavior
+    column: dim_rees_product.category_code
+    description: Tam kategori yolu (ör. electronics.smartphone). Boşsa 'unknown'.
+  brand:
+    domain: behavior
+    column: dim_rees_product.brand
+    description: Marka (ör. samsung, apple). Boşsa 'unknown'.
+
+# Ortak filtreler (birden fazla metrikte tekrar etmesin diye).
+filters:
+  realized_order: "f.order_status not in ('canceled', 'unavailable')"
+
+metrics:
+  # ======================= orders =======================
+  - name: gmv
+    label: GMV (brüt satış tutarı)
+    domain: orders
+    model: fct_order_items
+    expression: sum(f.price)
+    filter: realized_order
+    additive: true
+    format: currency
+    description: >
+      Satılan ürünlerin fiyat toplamı. Kargo ücreti hariç. İptal edilen ve stokta
+      olmayan (unavailable) siparişler hariç.
+    synonyms: [ciro, satış tutarı, satışlar, gelir, hasılat, revenue, sales, gross merchandise value]
+    dimensions: [product_category, seller_state, seller_city, seller_id, customer_state, customer_city, order_status, delivery_status, payment_type]
+    caveats:
+      - Kargo hariç ürün tutarı; müşteriden tahsil edilen tutar (ödeme) değil.
+
+  - name: order_count
+    label: Sipariş sayısı
+    domain: orders
+    model: fct_order_items
+    expression: count(distinct f.order_id)
+    filter: realized_order
+    additive: false
+    format: integer
+    description: >
+      Gerçekleşen (iptal ve stok yok hariç) sipariş sayısı. Bir sipariş birden fazla
+      kategori ya da satıcı içerebildiği için kategori/satıcı kırılımında toplamlar
+      genel sayıdan büyük çıkar.
+    synonyms: [sipariş, siparişler, kaç sipariş, sipariş adedi, orders, number of orders]
+    dimensions: [product_category, seller_state, seller_city, seller_id, customer_state, customer_city, order_status, delivery_status, payment_type]
+    caveats:
+      - Ürün satırı olmayan 8 sipariş (created/invoiced/shipped) sayılmaz.
+      - İptal edilen siparişlerin sayısı için canceled_order_count.
+
+  - name: items_sold
+    label: Satılan ürün adedi
+    domain: orders
+    model: fct_order_items
+    expression: count(*)
+    filter: realized_order
+    additive: true
+    format: integer
+    description: Gerçekleşen siparişlerde satılan ürün adedi (order_items'ta bir satır = bir adet).
+    synonyms: [satış adedi, satılan adet, kaç ürün satıldı, ürün adedi, en çok satan, units sold, items sold, quantity]
+    dimensions: [product_category, seller_state, seller_city, seller_id, customer_state, customer_city, order_status, delivery_status, payment_type]
+
+  - name: average_order_value
+    label: Ortalama sepet tutarı
+    domain: orders
+    model: fct_order_items
+    expression: sum(f.price) / count(distinct f.order_id)
+    filter: realized_order
+    additive: false
+    format: currency
+    description: Sipariş başına ortalama ürün tutarı (kargo hariç), gerçekleşen siparişlerde.
+    synonyms: [ortalama sepet, sepet ortalaması, sipariş başına tutar, aov, average order value, basket size]
+    dimensions: [product_category, seller_state, customer_state, customer_city, payment_type]
+    caveats:
+      - Kategori ya da satıcı kırılımında sadece o kategorinin/satıcının ürünleri sayılır.
+
+  - name: freight_share
+    label: Kargo ücreti payı
+    domain: orders
+    model: fct_order_items
+    expression: sum(f.freight_value) / nullif(sum(f.price + f.freight_value), 0)
+    filter: realized_order
+    additive: false
+    format: percent
+    description: Müşterinin ödediği ürün + kargo toplamı içinde kargo ücretinin payı.
+    synonyms: [kargo payı, kargo oranı, nakliye payı, freight share, shipping cost share]
+    dimensions: [product_category, seller_state, customer_state, customer_city, payment_type]
+
+  - name: avg_delivery_days
+    label: Ortalama teslim süresi (gün)
+    domain: orders
+    model: fct_order_items
+    # Satır seviyesinde avg(delivery_days) siparişi ürün sayısı kadar sayardı;
+    # (sipariş, değer) çiftlerini tekilleştirip sipariş bazında ortalama alıyoruz.
+    expression: "list_avg(list_transform(list(distinct {'o': f.order_id, 'v': f.delivery_days}), lambda x: x.v))"
+    filter: f.is_delivered
+    additive: false
+    format: days
+    description: >
+      Sipariş gününden müşteriye teslim gününe takvim günü ortalaması, sipariş bazında.
+      Sadece teslim edilmiş siparişler.
+    synonyms: [teslim süresi, teslimat süresi, kaç günde teslim, delivery time, shipping time]
+    dimensions: [customer_state, customer_city, seller_state, seller_city, seller_id, product_category, payment_type, delivery_status]
+    caveats:
+      - Satıcı/kategori kırılımında bir sipariş, içindeki her satıcı/kategori için bir kez sayılır.
+
+  - name: late_delivery_rate
+    label: Geç teslim oranı
+    domain: orders
+    model: fct_order_items
+    expression: >
+      count(distinct f.order_id) filter (where f.is_late)
+      / nullif(count(distinct f.order_id), 0)
+    filter: f.is_delivered
+    additive: false
+    format: percent
+    description: >
+      Teslim edilmiş siparişlerden, tahmini teslim tarihinden sonra teslim edilenlerin
+      payı. Tarih bazında karşılaştırılır (tahmini tarihte saat yok). Sipariş bazında
+      sayılır; satıcı/kategori kırılımında bir sipariş, içindeki her satıcı/kategori için sayılır.
+    synonyms: [geç teslim, gecikme oranı, geciken siparişler, late delivery, on-time rate (tersi)]
+    dimensions: [customer_state, customer_city, seller_state, seller_city, seller_id, product_category]
+    caveats:
+      - Teslim edilmemiş siparişler (iptal, yolda) hariç.
+
+  - name: avg_review_score
+    label: Ortalama yorum puanı
+    domain: orders
+    model: fct_order_items
+    expression: "list_avg(list_transform(list(distinct {'o': f.order_id, 'v': f.review_score}), lambda x: x.v))"
+    filter: f.has_review
+    additive: false
+    format: score
+    description: >
+      Siparişlerin ortalama müşteri puanı (1-5), sipariş bazında. Birden fazla yorum
+      varsa en son cevaplanan.
+    synonyms: [puan, yorum puanı, müşteri memnuniyeti, rating, review score, satisfaction]
+    dimensions: [product_category, seller_state, seller_city, seller_id, customer_state, customer_city, payment_type, delivery_status, order_status]
+    caveats:
+      - Satıcı/kategori kırılımında bir sipariş, içindeki her satıcı/kategori için bir kez sayılır.
+      - Ürün satırı olmayan siparişler (çoğu iptal) dahil değil; genel ortalama 4,10 (onlarla birlikte 4,09).
+      - İptal ve teslim edilmemiş siparişlerin yorumları dahil (ortalamaları ~1,5-2). Sadece teslim edilenler için delivery_status filtresi.
+
+  - name: cancellation_rate
+    label: İptal oranı
+    domain: orders
+    model: fct_orders
+    expression: avg(case when f.order_status in ('canceled', 'unavailable') then 1.0 else 0 end)
+    filter: null
+    additive: false
+    format: percent
+    description: >
+      Tüm siparişler içinde iptal edilen ya da stokta olmadığı için gerçekleşmeyen
+      (unavailable) siparişlerin payı.
+    synonyms: [iptal oranı, iptal yüzdesi, iptal, cancellation rate, cancel rate]
+    dimensions: [customer_state, customer_city, payment_type]
+    caveats:
+      - 2018-09 ve 2018-10'daki 20 siparişin çoğu iptal; bu aylar oranı yanıltır.
+
+  - name: canceled_order_count
+    label: İptal edilen sipariş sayısı
+    domain: orders
+    model: fct_orders
+    expression: count(*)
+    filter: "f.order_status in ('canceled', 'unavailable')"
+    additive: true
+    format: integer
+    description: >
+      İptal edilen ya da stokta olmadığı için gerçekleşmeyen (unavailable) siparişlerin
+      sayısı. Ürün satırı olmayanlar dahil.
+    synonyms: [iptal sayısı, kaç sipariş iptal, iptal edilen sipariş sayısı, iptal edilen siparişler, iptaller, canceled orders, number of cancellations]
+    dimensions: [customer_state, customer_city, payment_type, order_status]
+
+  - name: active_seller_count
+    label: Aktif satıcı sayısı
+    domain: orders
+    model: fct_order_items
+    expression: count(distinct f.seller_id)
+    filter: realized_order
+    additive: false
+    format: integer
+    description: Dönem içinde en az bir gerçekleşen satışı olan satıcı sayısı.
+    synonyms: [satıcı sayısı, kaç satıcı, aktif satıcı, active sellers, number of sellers]
+    dimensions: [seller_state, seller_city, product_category]
+
+  - name: active_customer_count
+    label: Aktif müşteri sayısı
+    domain: orders
+    model: fct_orders
+    expression: count(distinct f.customer_unique_id)
+    filter: realized_order
+    additive: false
+    format: integer
+    description: >
+      Dönem içinde en az bir gerçekleşen siparişi olan kişi sayısı. Kişi
+      customer_unique_id ile sayılır (customer_id siparişe özeldir). Sadece Olist;
+      REES46'da kullanıcı sayısı metriği tanımlı değil.
+    synonyms: [müşteri sayısı, kaç müşteri, aktif müşteri, sipariş veren müşteri sayısı, active customers, number of customers]
+    dimensions: [customer_state, customer_city, payment_type]
+
+  # ======================= behavior =======================
+  - name: view_count
+    label: Ürün görüntüleme sayısı
+    domain: behavior
+    model: fct_events
+    expression: count(*) filter (where f.event_type = 'view')
+    filter: null
+    additive: true
+    format: integer
+    description: Ürün sayfası görüntüleme olayı sayısı.
+    synonyms: [görüntüleme, görüntülenme, sayfa görüntüleme, views, product views]
+    dimensions: [category, category_code, brand]
+
+  - name: cart_count
+    label: Sepete ekleme sayısı
+    domain: behavior
+    model: fct_events
+    expression: count(*) filter (where f.event_type = 'cart')
+    filter: null
+    additive: true
+    format: integer
+    description: Sepete ekleme olayı sayısı.
+    synonyms: [sepete ekleme, sepet, add to cart, cart adds]
+    dimensions: [category, category_code, brand]
+    caveats:
+      - Sepet olayları bazı günlerde eksik kaydedilmiş görünüyor (sepet/satın alma oranı 14 günde ~0,8, 17 günde ~1,5). Günler arası karşılaştırma yanıltıcı.
+
+  - name: purchase_count
+    label: Satın alma sayısı
+    domain: behavior
+    model: fct_events
+    expression: count(*) filter (where f.event_type = 'purchase')
+    filter: null
+    additive: true
+    format: integer
+    description: Satın alma olayı sayısı (satın alınan ürün satırı).
+    synonyms: [satın alma, satın alma olayı, alışveriş, purchases, number of purchases, purchase events]
+    dimensions: [category, category_code, brand]
+
+  - name: purchase_revenue
+    label: Satış tutarı (REES46)
+    domain: behavior
+    model: fct_events
+    expression: sum(f.price) filter (where f.event_type = 'purchase')
+    filter: null
+    additive: true
+    format: currency
+    description: Satın alma olaylarındaki fiyat toplamı. Para birimi kaynakta belirtilmemiş.
+    synonyms: [ciro, satış tutarı, gelir, revenue, sales]
+    dimensions: [category, category_code, brand]
+
+  - name: session_count
+    label: Oturum sayısı
+    domain: behavior
+    model: fct_sessions
+    expression: count(*)
+    filter: null
+    additive: true
+    format: integer
+    description: Oturum sayısı. Oturumun tarihi ilk olayının günü (UTC).
+    synonyms: [oturum, ziyaret, sessions, visits]
+    dimensions: []
+
+  - name: session_conversion_rate
+    label: Oturum dönüşüm oranı
+    domain: behavior
+    model: fct_sessions
+    expression: avg(case when f.has_purchase then 1.0 else 0 end)
+    filter: f.has_view
+    additive: false
+    format: percent
+    description: Ürün görüntülenen oturumların satın almayla biten payı.
+    synonyms: [dönüşüm oranı, satın alma oranı, conversion rate, session conversion]
+    dimensions: []
+    caveats:
+      - Kategori/marka kırılımı yok (bir oturumda birçok kategori olabilir); kategori için view_to_purchase_rate.
+
+  - name: view_to_purchase_rate
+    label: Görüntülemeden satın almaya dönüşüm (ürün bazında)
+    domain: behavior
+    model: fct_session_products
+    expression: avg(case when f.has_purchase then 1.0 else 0 end)
+    filter: f.has_view
+    additive: false
+    format: percent
+    description: >
+      Bir oturumda görüntülenen ürünlerin aynı oturumda satın alınma oranı.
+      Kategori ve marka kırılımı bu metrikle.
+    synonyms: [görüntülemeden satın almaya, ürün dönüşüm oranı, kategori dönüşümü, view to purchase, product conversion]
+    dimensions: [category, category_code, brand]
+
+  - name: cart_abandonment_rate
+    label: Sepet terk oranı
+    domain: behavior
+    model: fct_sessions
+    expression: avg(case when f.has_purchase then 0 else 1.0 end)
+    filter: f.has_cart
+    additive: false
+    format: percent
+    description: Sepete ekleme olan oturumların satın almadan biten payı.
+    synonyms: [sepet terk, sepeti terk etme, terk edilen sepet, cart abandonment, abandoned carts]
+    dimensions: []
+    caveats:
+      - Kategori/marka kırılımı yok (bir oturumda birçok kategori olabilir); kırılım için product_cart_abandonment_rate.
+      - Sepet olayları bazı günlerde eksik kaydedilmiş görünüyor; günler arası karşılaştırma yanıltıcı.
+      - Satın almaların yarısından fazlası sepet olayı olmadan gerçekleşiyor ("hemen al" akışı ya da eksik kayıt).
+
+  - name: product_cart_abandonment_rate
+    label: Sepet terk oranı (ürün bazında)
+    domain: behavior
+    model: fct_session_products
+    expression: avg(case when f.has_purchase then 0 else 1.0 end)
+    filter: f.has_cart
+    additive: false
+    format: percent
+    description: >
+      Bir oturumda sepete eklenen ürünlerin aynı oturumda satın alınmama oranı.
+      Kategori ve marka kırılımı bu metrikle.
+    synonyms: [kategori bazında sepet terk, ürün bazında sepet terk, product cart abandonment]
+    dimensions: [category, category_code, brand]
+    caveats:
+      - Ürün bazında sayılır (A sepete eklenip B alınırsa A terk sayılır); bu yüzden oturum bazındaki cart_abandonment_rate'ten biraz yüksek.
+      - Sepet olayları bazı günlerde eksik kaydedilmiş görünüyor; günler arası karşılaştırma yanıltıcı.

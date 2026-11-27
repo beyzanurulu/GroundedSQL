@@ -31,6 +31,7 @@ erDiagram
         date delivered_date "sadece delivered"
         date estimated_delivery_date
         boolean is_late
+        varchar delivery_status "on_time / late / not_delivered"
         int delivery_days
         decimal items_amount "kargo hariç"
         decimal freight_amount
@@ -81,7 +82,7 @@ erDiagram
 | Tablo | Grain | İçerik |
 |---|---|---|
 | `fct_orders` | sipariş | durum, tarihler, teslim süresi, geç mi, tutarlar, ödeme, yorum puanı |
-| `fct_order_items` | sipariş × ürün adedi | fiyat, kargo ücreti, satıcı; sipariş durumu ve tarihi kopyalanmış |
+| `fct_order_items` | sipariş × ürün adedi | fiyat, kargo ücreti, satıcı; siparişin durumu, tarihi, teslim, puan ve ödeme bilgisi kopyalanmış |
 | `dim_customer` | müşteri adres versiyonu (SCD2) | şehir, eyalet, posta kodu, geçerlilik aralığı |
 | `dim_seller` | satıcı | şehir, eyalet |
 | `dim_product` | ürün | kategori (İngilizce), boyut, ağırlık |
@@ -94,6 +95,12 @@ seviyesinde olaylar; bunları satır seviyesine koymak toplamları çoğaltırd�
 (3 ürünlü siparişin yorum puanı 3 kez sayılırdı). Fiyat, ürün ve satıcı ise satır
 seviyesinde. `fct_order_items` sipariş durumunu ve tarihini `fct_orders`'tan
 kopyalıyor; GMV gibi sık sorulan metrikler join'siz filtrelenebiliyor.
+Sipariş seviyesindeki teslim (`is_late`, `delivery_status`, `delivery_days`), puan
+(`review_score`) ve ödeme (`primary_payment_type`) alanları da kopyalanıyor ki
+"kategori bazında yorum puanı" ya da "satıcı bazında geç teslim" sorulabilsin.
+Bu kolonlar satır seviyesinde doğrudan toplanmamalı (sipariş ürün sayısı kadar
+sayılır); metrik katmanı siparişleri tekilleştiriyor (`count(distinct order_id)`,
+`list(distinct {order_id, değer})`).
 
 **2. `fct_orders` ürünü olmayan siparişleri de tutuyor.** 775 sipariş (çoğu
 `unavailable`) hiç ürün satırı içermiyor. Onları atsaydık iptal oranı eksik çıkardı.
@@ -216,7 +223,7 @@ değişiyor. Bu yüzden fiyat olayın üzerinde, kategori/marka boyutta.
 | `unique` / `not_null` | tüm birincil anahtarlar |
 | `unique_combination_of_columns` (kendi generic testimiz) | bileşik grain'ler |
 | `relationships` | fact'lerdeki her anahtar boyutta var |
-| `accepted_values` | sipariş durumu, yorum puanı, `event_type` (view/cart/purchase) |
+| `accepted_values` | sipariş durumu, teslim durumu, yorum puanı, `event_type` (view/cart/purchase) |
 | `assert_item_price_positive` | fiyat > 0, kargo ≥ 0 |
 | `assert_delivery_not_before_purchase` | teslim tarihi sipariş tarihinden önce olamaz |
 | `assert_shipped_not_before_purchase` (warn) | kargo tarihi; bilinen 166 kaynak hatası |

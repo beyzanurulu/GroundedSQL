@@ -1,0 +1,23 @@
+# Metabase + DuckDB sürücüsü. Standart Metabase imajı Alpine tabanlı ve DuckDB
+# sürücüsü orada çalışmıyor; MotherDuck'ın Debian tabanlı imajını kullanıyoruz.
+#
+#   python scripts/export_dashboard_db.py      # dashboard/dashboard.duckdb
+#   docker compose -f dashboard/docker-compose.yml up -d
+#   python scripts/setup_metabase.py           # kullanıcı, veri kaynağı, grafikler, dashboard
+#
+# http://localhost:3000
+services:
+  metabase:
+    image: ghcr.io/motherduckdb/metabase-duckdb:0.63.17-duckdb1.5.6.0
+    container_name: groundedsql-metabase
+    ports:
+      - "3000:3000"
+    environment:
+      MB_DB_FILE: /home/metabase/data/metabase.db   # Metabase'in kendi ayarları (kalıcı)
+    volumes:
+      - ./:/data:ro                             # dashboard.duckdb salt okunur
+      - metabase-data:/home/metabase/data       # imajda metabase kullanıcısına ait klasör
+    restart: unless-stopped
+
+volumes:
+  metabase-data:

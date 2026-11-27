@@ -5,8 +5,9 @@ bir LLM ajanı. LLM SQL'i kendisi yazmaz, sadece hangi metriğin, hangi kırıl�
 ve hangi filtrenin gerektiğini seçer. SQL'i kod, metrik tanımından üretir. Bu
 sayede "GMV" ya da "geç teslim oranı" her soruda aynı şekilde hesaplanır.
 
-> **Durum:** Gerçek veriye geçiş (4. hafta) tamam: iki alanlı model, dbt testleri.
-> Metrik katmanı, ajan ve değerlendirme sırada (bkz. [Yol haritası](#yol-haritası)).
+> **Durum:** Gerçek veri üzerinde iki alanlı model (4. hafta), metrik katmanı ve
+> Metabase dashboard'u (5. hafta) tamam. Ajan ve değerlendirme sırada
+> (bkz. [Yol haritası](#yol-haritası)).
 > İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali `tpcds-archive` dalında.
 
 ## Veri
@@ -19,6 +20,16 @@ değerlendirme setinde ayrı bir kategori olacak.
 |---|---|---|---|
 | Sipariş (`orders`) | [Olist Brazilian E-Commerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce): Brezilya'da bir pazaryeri | 2017-01 .. 2018-08 sürekli; dışında ~350 sipariş (çoğu 2016-10) | 99 bin sipariş, 3 bin satıcı |
 | Davranış (`behavior`) | [REES46 multi-category store](https://www.kaggle.com/datasets/mkechinov/ecommerce-behavior-data-from-multi-category-store): çok kategorili bir online mağazanın tıklama akışı | 2019 Ekim | 42,4 milyon olay, 9,2 milyon oturum |
+
+## Dashboard
+
+![Metabase dashboard](docs/img/dashboard.png)
+
+Metabase, Docker'da. Her grafik `metrics/metrics.yml`'deki tanımlardan derlenen özet
+tablolardan besleniyor (`scripts/export_dashboard_db.py`); yani dashboard'daki
+"geç teslim oranı" ile ajanın cevaplayacağı "geç teslim oranı" aynı SQL'den geliyor.
+Kurulum (kullanıcı, veri kaynağı, 15 grafik, yerleşim) `scripts/setup_metabase.py`
+ile API üzerinden yapılıyor, elle tıklama yok.
 
 ## Hızlı başlangıç
 
@@ -34,10 +45,22 @@ python scripts/download_data.py     # Kaggle'dan indirir (~1,8 GB), token gerekm
 python scripts/load_raw.py          # -> warehouse.duckdb (REES46 bir kez parquet'e çevrilir)
 
 cd analytics
-dbt build                           # 20 model + 1 seed + 75 test (~4 dk)
+dbt build                           # 20 model + 1 seed + 77 test (~4 dk)
 dbt docs generate
-dbt docs serve
+dbt docs serve                      # Ctrl+C ile kapat
+cd ..
+
+pytest                              # metrics.yml: yapı + her metrik × her boyut warehouse'ta
+
+# Dashboard (Docker Desktop açık olmalı)
+python scripts/export_dashboard_db.py
+docker compose -f dashboard/docker-compose.yml up -d
+python scripts/setup_metabase.py    # sonunda dashboard linkini yazar: http://localhost:3000
 ```
+
+Metabase'in yönetici hesabı sadece yerel konteyner için:
+`admin@groundedsql.local` / `GroundedSQL-local-2026` (`MB_ADMIN_EMAIL` ve
+`MB_ADMIN_PASSWORD` ile değiştirilebilir).
 
 Sadece Olist ile hızlı başlamak için: `download_data.py --skip-rees` ve
 `load_raw.py --skip-rees`, ardından `dbt build --exclude "path:models/staging/rees+"`.
@@ -54,7 +77,8 @@ klasörünü taşırsan `load_raw.py`'yi yeniden çalıştır.
 ## Proje yapısı
 
 ```
-scripts/        download_data.py, load_raw.py, run_sql.py
+scripts/        download_data.py, load_raw.py, run_sql.py,
+                export_dashboard_db.py, setup_metabase.py
 sql/            exploration.sql: marts üzerinde 10 keşif sorgusu
 analytics/      dbt projesi
   models/staging/{olist,rees}     ham veriyi adlandırma ve tip düzeltme (view)
@@ -63,8 +87,11 @@ analytics/      dbt projesi
   models/marts/behavior           REES46 olay ve oturum modeli
   seeds/                          eksik kategori çevirileri
 docs/           data_dictionary.md (grain, ilişkiler, veri sorunları), model.md (model tasarımı)
-metrics/        metrics.yml (5. hafta)
-agent/ api/ app/ eval/ policies/ tests/   (6-9. hafta)
+metrics/        metrics.yml: metrik katmanı (21 metrik, 2 domain)
+agent/          compiler.py: metrics.yml -> SQL (6. haftada ajanla genişleyecek)
+dashboard/      docker-compose.yml (Metabase + DuckDB sürücüsü)
+tests/          test_metrics.py (pytest)
+api/ app/ eval/ policies/   (6-9. hafta)
 ```
 
 ## Model
@@ -76,7 +103,7 @@ Ayrıntılar ve ER diyagramları [docs/model.md](docs/model.md) içinde.
 | Tablo | Grain | Not |
 |---|---|---|
 | `fct_orders` | sipariş | durum, teslim süresi, geç mi, tutarlar, ödeme, yorum puanı |
-| `fct_order_items` | sipariş × ürün adedi | fiyat, kargo ücreti, satıcı |
+| `fct_order_items` | sipariş × ürün adedi | fiyat, kargo ücreti, satıcı; siparişin durum, teslim, puan ve ödeme bilgisi kopyalanmış |
 | `dim_customer` | müşteri adres versiyonu (**SCD2, gerçek veriden**) | şehir, eyalet |
 | `dim_seller` | satıcı | şehir, eyalet |
 | `dim_product` | ürün | kategori (İngilizce), boyut, ağırlık |
@@ -144,6 +171,37 @@ Tamamı [docs/data_dictionary.md](docs/data_dictionary.md) içinde. Öne çıkan
   Sepet metrikleri günler arasında karşılaştırılamaz; bunu veriden fark edip
   metrik tanımına uyarı olarak koyuyoruz.
 
+## Metrik katmanı
+
+[`metrics/metrics.yml`](metrics/metrics.yml) projenin merkezi: ajan SQL yazmayacak,
+buradan bir metrik, boyutlar ve filtre seçecek; SQL'i
+[`agent/compiler.py`](agent/compiler.py) üretecek.
+
+| Domain | Metrikler |
+|---|---|
+| `orders` (Olist) | `gmv`, `order_count`, `items_sold`, `average_order_value`, `freight_share`, `avg_delivery_days`, `late_delivery_rate`, `avg_review_score`, `cancellation_rate`, `canceled_order_count`, `active_seller_count`, `active_customer_count` |
+| `behavior` (REES46) | `view_count`, `cart_count`, `purchase_count`, `purchase_revenue`, `session_count`, `session_conversion_rate`, `view_to_purchase_rate`, `cart_abandonment_rate`, `product_cart_abandonment_rate` |
+
+Her metrikte ifade, filtre, izinli boyutlar, Türkçe/İngilizce eş anlamlılar ve
+veriden gelen uyarılar (`caveats`) var. Bazı kararlar:
+
+- **Her metrik ve boyut bir domain'e ait.** İki domain aynı sorguda kullanılamaz;
+  "satıcı bazında sepet terk oranı" gibi bir soru reddedilecek.
+- **Domain dönemleri tanımlı.** Olist'in sürekli verisi 2017-01 .. 2018-08; "2018
+  cirosu 2017'ye göre %20 arttı" yanlış olur (2018 Ağustos'ta bitiyor; aynı aylar
+  kıyaslanınca artış %138). Ajan kısmi dönemlerde uyaracak.
+- **Sipariş seviyesindeki metrikler kategori/satıcı kırılımında sipariş bazında
+  sayılıyor.** Geç teslim oranı `count(distinct order_id)`, puan ve teslim süresi
+  (sipariş, değer) çiftleri tekilleştirilerek. Satır seviyesinde ortalama alınsaydı
+  3 ürünlü bir sipariş 3 kez sayılırdı.
+- **Sepet terk oranı iki seviyede.** Oturum bazında %49,1 (genel), ürün bazında
+  %51,5 (kategori/marka kırılımı için). Aynı adla iki farklı sayı olmasın diye ayrı metrikler.
+
+`pytest` her metriği her izinli boyutla derleyip warehouse'ta çalıştırıyor ve
+toplanabilir metriklerde kırılımların toplamının genel toplama eşit olduğunu
+(join'lerin satır çoğaltmadığını) kontrol ediyor. Metrik tanımları ayrıca ham
+veriden bağımsız yazılmış SQL'le karşılaştırılarak doğrulandı.
+
 ### Veriden ilk bulgular
 
 - **Geç teslim, puanı yarıya indiriyor.** Zamanında teslim edilen siparişlerin
@@ -158,7 +216,7 @@ Tamamı [docs/data_dictionary.md](docs/data_dictionary.md) içinde. Öne çıkan
 
 ## Testler
 
-`dbt build` 75 veri testi çalıştırıyor. 1'i bilinçli olarak `warn`:
+`dbt build` 77 veri testi çalıştırıyor. 1'i bilinçli olarak `warn`:
 kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - Tüm anahtarlarda `unique` / `not_null`, bileşik grain'lerde bileşik benzersizlik.
 - Fact'lerdeki anahtarlar için `relationships`.
@@ -174,7 +232,7 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 
 - [x] 1-3. hafta: TPC-DS üzerinde dbt, star schema, SCD2, incremental (`tpcds-archive` dalı)
 - [x] 4. hafta: gerçek veriye geçiş (Olist + REES46), iki alanlı model ve testler
-- [ ] 5. hafta: metrik katmanı (`metrics.yml`) ve dashboard
+- [x] 5. hafta: metrik katmanı (`metrics.yml`) ve dashboard (Metabase)
 - [ ] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
 - [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu
 - [ ] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit

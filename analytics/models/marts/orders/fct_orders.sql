@@ -59,6 +59,11 @@ select
     date_diff('day', cast(o.purchased_at as date), cast(o.valid_delivered_at as date)) as delivery_days,
     date_diff('day', o.estimated_delivery_date, cast(o.valid_delivered_at as date))    as days_vs_estimate,
     cast(o.valid_delivered_at as date) > o.estimated_delivery_date                      as is_late,
+    case
+        when o.valid_delivered_at is null                                   then 'not_delivered'
+        when cast(o.valid_delivered_at as date) > o.estimated_delivery_date then 'late'
+        else 'on_time'
+    end                                                                                 as delivery_status,
 
     coalesce(i.item_count, 0)            as item_count,
     coalesce(i.seller_count, 0)          as seller_count,

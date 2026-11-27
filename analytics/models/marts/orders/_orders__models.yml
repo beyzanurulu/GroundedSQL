@@ -32,6 +32,13 @@ models:
         description: >
           Teslim tarihi tahmini tarihten sonra mı. Tarih bazında karşılaştırılır
           (tahmini tarihte saat yok). Teslim edilmemiş siparişlerde NULL.
+      - name: delivery_status
+        description: "'on_time', 'late' ya da 'not_delivered'. is_late'in NULL'suz hali, kırılım için."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [on_time, late, not_delivered]
       - name: delivery_days
         description: Sipariş gününden teslim gününe takvim günü. Teslim edilmemişlerde NULL.
       - name: items_amount

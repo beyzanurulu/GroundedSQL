@@ -151,8 +151,8 @@ metrics:
 
 **Dashboard:** Metabase (Docker) ya da Looker Studio. Örnek: aylık GMV, eyalet bazında geç teslim oranı, kategori bazında dönüşüm hunisi.
 
-- [ ] `metrics.yml` hazır
-- [ ] Dashboard ekran görüntüsü README'de
+- [x] `metrics.yml` hazır
+- [x] Dashboard ekran görüntüsü README'de
 - [ ] **Başvuruyu yap.** CV'ye sadece bitmiş kısımları yaz.
 
 ---
