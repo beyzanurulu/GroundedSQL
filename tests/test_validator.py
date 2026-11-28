@@ -7,7 +7,9 @@ from agent.compiler import load_spec
 from agent.validator import validate_sql
 
 SPEC = load_spec()
-DB = Path(__file__).resolve().parent.parent / "warehouse.duckdb"
+from agent.executor import warehouse_path  # noqa: E402
+
+DB = warehouse_path()  # DUCKDB_PATH dahil (CI küçük veritabanı kullanır)
 
 
 @pytest.mark.parametrize("sql", [
@@ -79,4 +81,4 @@ def test_executor_blocks_file_access_even_if_validator_were_bypassed():
 def test_executor_refuses_exploding_join():
     from agent.executor import ExecutionError, run_query
     with pytest.raises(ExecutionError, match="pahalı"):
-        run_query("select count(*) from marts.fct_events a, marts.fct_events b")
+        run_query("select count(*) from marts.fct_order_items a, marts.fct_order_items b")

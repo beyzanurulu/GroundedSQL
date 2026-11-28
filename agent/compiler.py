@@ -8,6 +8,7 @@ domain karışıyor mu, tarih veri döneminde mi) ve SQL'i burada, kodla üretir
     compiled.sql, compiled.warnings
 """
 import difflib
+import os
 from dataclasses import dataclass, field
 import calendar
 from datetime import date, timedelta
@@ -26,7 +27,15 @@ PLACEHOLDER_DIMENSIONS = {"brand", "category", "category_code", "product_categor
 
 
 def load_spec(path: Path = SPEC_PATH) -> dict:
-    return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    spec = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    # Demo gibi verinin bir kesitiyle çalışan ortamlar domain dönemlerini daraltabilir:
+    # METRICS_OVERRIDES=demo/metrics_overrides.yml -> domains.<ad>.<alan> üzerine yazılır.
+    overrides = os.environ.get("METRICS_OVERRIDES")
+    if overrides:
+        extra = yaml.safe_load(Path(overrides).read_text(encoding="utf-8")) or {}
+        for name, fields in (extra.get("domains") or {}).items():
+            spec["domains"][name].update(fields)
+    return spec
 
 
 class PlanError(Exception):

@@ -1,0 +1,22 @@
+# CI'daki değerlendirme: her kategoriden birkaç soru, GroundedSQL. Davranış sorularının
+# yanında cevaplanabilir sorular sadece Olist'ten (CI'da REES46 yerine küçük bir örnek var).
+S01
+S05
+S08
+S12
+D01
+D06
+M01
+M03
+F02
+F04
+C01
+C04
+U01
+U03
+X01
+X04
+P01
+P06
+R01
+R05

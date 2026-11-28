@@ -1,0 +1,15 @@
+.git
+.venv
+data
+analytics
+eval
+tests
+docs
+dashboard
+scripts
+*.duckdb
+!demo/warehouse.duckdb
+**/__pycache__
+.env
+.github
+warehouse.duckdb*

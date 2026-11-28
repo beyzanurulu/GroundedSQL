@@ -9,7 +9,9 @@ from agent.plan import Filter, OrderBy, QueryPlan
 from agent.validator import validate_sql
 
 SPEC = load_spec()
-DB = Path(__file__).resolve().parent.parent / "warehouse.duckdb"
+from agent.executor import warehouse_path  # noqa: E402
+
+DB = warehouse_path()  # DUCKDB_PATH dahil (CI küçük veritabanı kullanır)
 
 
 def plan(**kw) -> QueryPlan:

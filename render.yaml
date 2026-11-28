@@ -1,0 +1,30 @@
+# Render blueprint: aynı Docker imajından iki ücretsiz web servisi.
+# Render'da: New -> Blueprint -> bu depo. Gizli değerler panelden girilir (sync: false):
+#   GROQ_API_KEY : Groq anahtarı
+#   DEMO_DB_URL  : demo/warehouse.duckdb'nin indirilebilir adresi (ör. GitHub release eki);
+#                  Render imajı depodan derlediği için veritabanı build sırasında indirilir.
+# Ücretsiz katman 512 MB RAM: Dockerfile'daki QUERY_MEMORY_LIMIT=300MB buna göre.
+services:
+  - type: web
+    name: groundedsql-ui
+    runtime: docker
+    plan: free
+    dockerCommand: /app/start.sh ui
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DEMO_DB_URL
+        sync: false
+
+  - type: web
+    name: groundedsql-api
+    runtime: docker
+    plan: free
+    dockerCommand: /app/start.sh api
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DEMO_DB_URL
+        sync: false

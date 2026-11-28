@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 
 from api import main
 
-DB = Path(__file__).resolve().parent.parent / "warehouse.duckdb"
+from agent.executor import warehouse_path  # noqa: E402
+
+DB = warehouse_path()  # DUCKDB_PATH dahil (CI küçük veritabanı kullanır)
 client = TestClient(main.app)
 
 

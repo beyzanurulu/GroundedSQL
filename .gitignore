@@ -12,3 +12,5 @@ logs/
 .pytest_cache/
 .user.yml
 data/
+tests/fixtures/*.parquet
+demo/*.duckdb

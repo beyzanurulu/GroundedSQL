@@ -1,5 +1,7 @@
 # GroundedSQL
 
+[![CI](https://github.com/beyzanurulu/GroundedSQL/actions/workflows/ci.yml/badge.svg)](https://github.com/beyzanurulu/GroundedSQL/actions/workflows/ci.yml)
+
 İş sorularını ham tablolar yerine **tanımlı metriklere** dayanarak SQL'e çeviren
 bir LLM ajanı. LLM SQL'i kendisi yazmaz, sadece hangi metriğin, hangi kırılımın
 ve hangi filtrenin gerektiğini seçer. SQL'i kod, metrik tanımından üretir. Bu
@@ -7,7 +9,8 @@ sayede "GMV" ya da "geç teslim oranı" her soruda aynı şekilde hesaplanır.
 
 > **Durum:** Gerçek veri üzerinde iki alanlı model (4. hafta), metrik katmanı ve
 > Metabase dashboard'u (5. hafta), LangGraph ajanı ve karşılaştırma için düz
-> text-to-SQL (6. hafta), rol bazlı kolon kısıtları, FastAPI ve Streamlit (8. hafta) tamam.
+> text-to-SQL (6. hafta), rol bazlı kolon kısıtları, FastAPI ve Streamlit (8. hafta), CI ve
+> Docker (9. hafta) tamam.
 > Değerlendirme seti (7. hafta) hazır; tam koşu kod oturunca yapılacak (bkz. [Yol haritası](#yol-haritası)).
 > İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali `tpcds-archive` dalında.
 
@@ -91,6 +94,11 @@ uvicorn api.main:app --reload        # http://localhost:8000/docs
 streamlit run app/ui.py              # http://localhost:8501
 python -m agent.cli --role seller_team "En çok harcama yapan 10 müşteri kim?"
 
+# Docker (demo veritabanıyla; ayrıntılar docs/deploy.md)
+python scripts/build_demo_db.py
+docker build -t groundedsql .
+docker run -p 8501:8501 -e GROQ_API_KEY=... groundedsql
+
 # Dashboard (Docker Desktop açık olmalı)
 python scripts/export_dashboard_db.py
 docker compose -f dashboard/docker-compose.yml up -d
@@ -135,6 +143,8 @@ eval/           questions.jsonl (107 soru), build_questions.py, run_eval.py, sco
 policies/       roles.yml: rol -> göremeyeceği kolonlar
 api/            main.py: FastAPI (POST /ask, /metrics, /roles, /health)
 app/            ui.py: Streamlit arayüzü
+demo/           metrics_overrides.yml (demo veritabanı dönemleri)
+Dockerfile, render.yaml, .github/workflows/ci.yml   (docs/deploy.md)
 ```
 
 ## Model
@@ -286,5 +296,5 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - [x] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
 - [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu (set ve koşucu hazır; tam koşu bekliyor)
 - [x] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit
-- [ ] 9. hafta: CI (GitHub Actions), Docker, canlı demo
+- [x] 9. hafta: CI (GitHub Actions: dbt + pytest + Docker; değerlendirme elle), Docker, Render blueprint (canlı demo için Render hesabı gerekiyor)
 - [ ] 10. hafta: toparlama

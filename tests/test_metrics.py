@@ -23,10 +23,8 @@ METRIC_IDS = [m["name"] for m in METRICS]
 
 
 def _db_path() -> Path:
-    env = os.environ.get("DUCKDB_PATH")
-    if not env:
-        return ROOT / "warehouse.duckdb"
-    return Path(env) if Path(env).is_absolute() else (ROOT / "analytics" / env).resolve()
+    from agent.executor import warehouse_path
+    return warehouse_path()
 
 
 def build_sql(metric: dict, dims: list[str]) -> str:

@@ -4,6 +4,8 @@
     python -m eval.run_eval --agent groundedsql --ids S01 S02
     python -m eval.run_eval --rescore             # LLM çağırmadan puanları yeniden hesapla
     python -m eval.run_eval --report              # eval/report.md
+    python -m eval.run_eval --agent groundedsql --ids-file eval/ci_ids.txt \
+        --results-dir /tmp/eval --min-accuracy 0.9   # CI: 20 soru, eşik altında hata kodu
 
 Groq ücretsiz katmanı için:
 - Önbellek: her (ajan, soru) sonucu eval/results/<ajan>/<id>.json'a yazılır. Soru, model
@@ -128,7 +130,7 @@ def is_daily_limit(out: dict) -> bool:
     return "tokens per day" in msg or "(tpd)" in msg
 
 
-def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> None:
+def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> bool:
     questions = [q for q in load_questions() if not ids or q["id"] in ids]
     hashes = {a: config_hash(a) for a in agents}
     for q in questions:
@@ -141,14 +143,14 @@ def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> N
             used = tokens_used_today()
             if used + EST_TOKENS[a] > budget:
                 print(f"Günlük bütçe doldu ({used:,} / {budget:,} token). Yarın aynı komutla devam et.")
-                return
+                return False
             started = time.perf_counter()
             out = agent_fn(a)(q["question"], explain=False, role=q.get("role", "analyst"))
             tokens = int(out.get("usage", {}).get("total_tokens", 0))
             log_usage(a, q["id"], tokens)
             if is_daily_limit(out):
                 print(f"Groq günlük limiti doldu ({a} {q['id']}). Sonuç kaydedilmedi; yarın devam et.")
-                return
+                return False
             ok, why = score(q["expected"], out, expected_rows(q), leak_checker(q))
             record = {**out, "id": q["id"], "category": q["category"], "lang": q["lang"],
                       "expected": q["expected"], "correct": ok, "why": why, "config_hash": hashes[a],
@@ -161,6 +163,13 @@ def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> N
             wait = tokens / TOKENS_PER_MIN * 60 - (time.perf_counter() - started)
             if wait > 0:
                 time.sleep(wait)
+    return True
+
+
+def accuracy(agent: str, ids: list[str] | None) -> tuple[int, int]:
+    recs = [json.loads(p.read_text(encoding="utf-8")) for p in (RESULTS / agent).glob("*.json")]
+    recs = [r for r in recs if not ids or r["id"] in ids]
+    return sum(r["correct"] for r in recs), len(recs)
 
 
 def rescore() -> None:
@@ -185,7 +194,18 @@ def main() -> None:
     parser.add_argument("--rerun", action="store_true", help="önbelleği yok say")
     parser.add_argument("--rescore", action="store_true")
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--ids-file", type=Path, help="her satırda bir soru id'si")
+    parser.add_argument("--results-dir", type=Path, help="varsayılan eval/results")
+    parser.add_argument("--min-accuracy", type=float, help="altındaysa çıkış kodu 1 (CI)")
     args = parser.parse_args()
+
+    global RESULTS, USAGE_LOG
+    if args.results_dir:
+        RESULTS = args.results_dir
+        USAGE_LOG = RESULTS / "usage.jsonl"
+    ids = args.ids
+    if args.ids_file:
+        ids = [l.strip() for l in args.ids_file.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
 
     if args.rescore:
         rescore()
@@ -194,7 +214,15 @@ def main() -> None:
         print(write_report())
     else:
         agents = list(AGENTS) if args.agent == "both" else [args.agent]
-        run(agents, args.ids, args.budget, args.rerun)
+        finished = run(agents, ids, args.budget, args.rerun)
+        if args.min_accuracy is not None:
+            failed = not finished
+            for a in agents:
+                ok, n = accuracy(a, ids)
+                rate = ok / n if n else 0.0
+                print(f"{a}: {ok}/{n} doğru (%{100 * rate:.0f}), eşik %{100 * args.min_accuracy:.0f}")
+                failed |= rate < args.min_accuracy
+            sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

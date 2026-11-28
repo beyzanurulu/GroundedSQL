@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_eval:
+        description: "Değerlendirmenin 20 sorusunu çalıştır (Groq, ~90 bin token)"
+        type: boolean
+        default: true
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DUCKDB_PATH: ${{ github.workspace }}/ci.duckdb
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  test:
+    name: dbt build + pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıklar
+        run: pip install -r requirements.txt
+
+      - name: Olist verisi (önbellekli)
+        uses: actions/cache@v4
+        with:
+          path: data/olist
+          key: olist-v2
+
+      - name: Olist'i indir (Kaggle, token gerekmez)
+        run: |
+          if [ -z "$(ls data/olist/*.csv 2>/dev/null)" ]; then
+            python scripts/download_data.py --skip-rees
+          fi
+
+      - name: Ham veriyi yükle (REES46 yerine 3.000 oturumluk örnek)
+        run: python scripts/load_raw.py --rees-csv tests/fixtures/rees_sample.csv
+
+      - name: dbt build
+        working-directory: analytics
+        run: dbt build
+
+      - name: pytest
+        run: pytest -q
+
+      - name: Veritabanını sonraki işlere aktar (Docker, değerlendirme)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-duckdb
+          path: ci.duckdb
+          retention-days: 1
+
+  docker:
+    name: Docker imajı (derle + sağlık kontrolü)
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-duckdb
+
+      - name: CI veritabanını demo veritabanı olarak kullan
+        run: mv ci.duckdb demo/warehouse.duckdb
+
+      - name: Derle
+        run: docker build -t groundedsql .
+
+      - name: API ve arayüz ayağa kalkıyor mu?
+        run: |
+          docker run -d --name api -p 8000:8000 groundedsql api
+          docker run -d --name ui -p 8501:8501 groundedsql ui
+          for i in $(seq 1 30); do curl -fs localhost:8000/health && break; sleep 2; done
+          curl -fs localhost:8000/health
+          curl -fs localhost:8000/roles | grep -q seller_team
+          curl -fs localhost:8000/metrics | grep -q late_delivery_rate
+          for i in $(seq 1 30); do curl -fs localhost:8501/_stcore/health && break; sleep 2; done
+          curl -fs localhost:8501/_stcore/health
+
+      - name: Konteyner logları
+        if: failure()
+        run: docker logs api; docker logs ui
+
+  eval:
+    name: Değerlendirme (20 soru, GroundedSQL)
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.run_eval
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Bağımlılıklar
+        run: pip install -r requirements.txt
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-duckdb
+
+      - name: Değerlendirme
+        run: |
+          if [ -z "$GROQ_API_KEY" ]; then
+            echo "GROQ_API_KEY secret'ı yok; değerlendirme atlandı." && exit 0
+          fi
+          python -m eval.run_eval --agent groundedsql --ids-file eval/ci_ids.txt \
+            --results-dir eval-ci --min-accuracy 0.9
+
+      - name: Sonuçlar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-ci
+          path: eval-ci
+          if-no-files-found: ignore

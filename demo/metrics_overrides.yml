@@ -1,0 +1,9 @@
+# Demo veritabanı REES46'nın sadece ilk üç gününü içerir (scripts/build_demo_db.py).
+# Ajan dönem kontrolünü buna göre yapsın: "20 Ekim" sorusu boş sonuç değil "dönem dışı" alsın.
+domains:
+  behavior:
+    data_end: "2019-10-03"
+    reliable_end: "2019-10-03"
+    caveats:
+      - "Demo: REES46'nın sadece 1-3 Ekim 2019 yüklü."
+      - "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
