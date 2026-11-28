@@ -252,17 +252,17 @@ Değerlendirme setine 5-10 rol sorusu ekle.
 
 **README**
 - [ ] Tek cümle açıklama + demo linki + GIF
-- [ ] Mimari şema
-- [ ] Model tasarımı ve gerçek veri sorunlarını nasıl çözdüğün
+- [x] Mimari şema
+- [x] Model tasarımı ve gerçek veri sorunlarını nasıl çözdüğün
 - [ ] Karşılaştırma tablosu
-- [ ] Veriden bulduğun 2-3 ilginç sonuç (ör. "geç teslim edilen siparişlerde yorum puanı ortalama X puan düşüyor")
-- [ ] "Neleri farklı yapardım"
+- [x] Veriden bulduğun 2-3 ilginç sonuç (ör. "geç teslim edilen siparişlerde yorum puanı ortalama X puan düşüyor")
+- [x] "Neleri farklı yapardım"
 
 **Mülakat**
-- [ ] Canlı SQL: window function, CTE, gaps & islands, huni sorguları
-- [ ] Model tasarlama vakası: "Trendyol Go için sipariş modeli kur"
-- [ ] Proje anlatımı: problem → neden metrik katmanı → sonuç (rakamla) → zorluklar
-- [ ] SCD, incremental, fact/dim, grain kavramlarını tek cümleyle anlatmak
+- [x] Canlı SQL: window function, CTE, gaps & islands, huni sorguları
+- [x] Model tasarlama vakası: "Trendyol Go için sipariş modeli kur"
+- [x] Proje anlatımı: problem → neden metrik katmanı → sonuç (rakamla) → zorluklar
+- [x] SCD, incremental, fact/dim, grain kavramlarını tek cümleyle anlatmak
 
 ---
 

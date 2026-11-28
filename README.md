@@ -2,17 +2,48 @@
 
 [![CI](https://github.com/beyzanurulu/GroundedSQL/actions/workflows/ci.yml/badge.svg)](https://github.com/beyzanurulu/GroundedSQL/actions/workflows/ci.yml)
 
-İş sorularını ham tablolar yerine **tanımlı metriklere** dayanarak SQL'e çeviren
-bir LLM ajanı. LLM SQL'i kendisi yazmaz, sadece hangi metriğin, hangi kırılımın
-ve hangi filtrenin gerektiğini seçer. SQL'i kod, metrik tanımından üretir. Bu
-sayede "GMV" ya da "geç teslim oranı" her soruda aynı şekilde hesaplanır.
+**İş sorularını SQL'e çeviren bir LLM ajanı. LLM SQL yazmaz; tanımlı bir metrik
+katmanından metrik, kırılım ve filtre seçer, SQL'i kod üretir. Bu yüzden "GMV" ya da
+"geç teslim oranı" her soruda aynı şekilde hesaplanır, tanımsız bir metrik uydurulmaz.**
 
-> **Durum:** Gerçek veri üzerinde iki alanlı model (4. hafta), metrik katmanı ve
-> Metabase dashboard'u (5. hafta), LangGraph ajanı ve karşılaştırma için düz
-> text-to-SQL (6. hafta), rol bazlı kolon kısıtları, FastAPI ve Streamlit (8. hafta), CI ve
-> Docker (9. hafta) tamam.
-> Değerlendirme seti (7. hafta) hazır; tam koşu kod oturunca yapılacak (bkz. [Yol haritası](#yol-haritası)).
-> İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali `tpcds-archive` dalında.
+Veri gerçek: Olist'in 99 bin siparişi ve REES46'nın 42 milyon olayı. dbt ile kurulmuş bir
+star schema, 21 metrik, LangGraph ajanı, aynı sorularla ölçülen düz text-to-SQL baseline'ı,
+107 soruluk değerlendirme seti, rol bazlı kolon kısıtları, FastAPI + Streamlit, CI ve Docker.
+
+> **Canlı demo:** Render kurulumu bekliyor ([docs/deploy.md](docs/deploy.md)); link buraya gelecek.
+>
+> **Durum:** Plan bitti. Açık işler: canlı demo linki ve GIF (Render kurulumundan sonra) ve 107 soruluk değerlendirmenin tam koşusu.
+> Groq'un ücretsiz katmanındaki günlük limit yüzünden koşu 3-4 güne yayılıyor (bkz.
+> [Karşılaştırma](#karşılaştırma)). İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali
+> `tpcds-archive` dalında.
+
+## Mimari
+
+```mermaid
+flowchart LR
+    subgraph veri [Veri ve model]
+        K[(Kaggle<br/>Olist, REES46)] --> L[load_raw.py<br/>raw_olist, raw_rees]
+        L --> D[dbt<br/>staging → intermediate → marts<br/>77 test]
+    end
+    D --> M[metrics.yml<br/>21 metrik, 2 domain,<br/>veri dönemleri, uyarılar]
+    M --> DB[Metabase<br/>dashboard]
+    subgraph ajan [Ajan: LangGraph]
+        Q[soru + rol] --> U[anla<br/>LLM → QueryPlan]
+        U -->|netleştir / reddet| R[cevap]
+        U --> C[derle<br/>plan → SQL]
+        C -->|tanımsız metrik,<br/>iki veri seti, dönem dışı| R
+        C --> V[doğrula<br/>sqlglot + rol kısıtı]
+        V --> E[çalıştır<br/>salt okunur DuckDB,<br/>maliyet/zaman/bellek sınırı]
+        E --> X[açıkla<br/>LLM] --> R
+    end
+    M --> C
+    D --> E
+    R --> API[FastAPI / Streamlit]
+```
+
+LLM iki yerde var: soruyu plana çevirirken ve sonucu anlatırken. Arada kalan her şey
+(metrik tanımı, domain ve dönem kuralları, SQL, güvenlik) kodda. Baseline aynı
+doğrulayıcı ve çalıştırıcıdan geçiyor, tek farkı SQL'i LLM'in yazması.
 
 ## Veri
 
@@ -59,6 +90,36 @@ kargo eklemek, geç teslim oranının paydasına teslim edilmemişleri koymak, 2
 "0 sipariş" demek. Ayrıntılar, güvenlik katmanları ve sınırlar:
 [docs/agent.md](docs/agent.md).
 
+## Karşılaştırma
+
+107 soru, 9 kategori, Türkçe ve İngilizce. 61 soru cevaplanabilir; geri kalanında
+beklenen davranış netleştirme, ret ya da "veri dönemi dışı" demek. Puanlama SQL metnine
+değil sonuca bakıyor: sonuç tablosu ham veriden bağımsız yazılmış bir SQL'in sonucuyla
+karşılaştırılıyor (yüzde/yuvarlama toleransı, ilk N, geniş format), ret ve netleştirme
+durumdan okunuyor, rol sorularında kimlik sızıntısı ayrıca kontrol ediliyor.
+
+| Kategori | Soru | GroundedSQL | Baseline |
+|---|---:|---:|---:|
+| basit | 18 | | |
+| tarih aralığı | 14 | | |
+| çok tablolu | 14 | | |
+| filtre + kırılım | 12 | | |
+| belirsiz (netleştirme) | 10 | | |
+| tanımsız metrik | 10 | | |
+| iki veri seti | 10 | | |
+| dönem dışı | 12 | | |
+| rol | 7 | | |
+| **Toplam** | **107** | | |
+
+Tam koşu sürüyor; bittiğinde tablo ve gecikme/token karşılaştırması
+[eval/report.md](eval/report.md)'den buraya gelecek. Koşunun ilk günündeki 31 soruda
+(kodun önceki sürümüyle) GroundedSQL 31, baseline 14 soruda beklenen davranışı gösterdi.
+
+```powershell
+python -m eval.run_eval --wait      # iki ajan; günlük bütçe dolunca ertesi günü bekler
+python -m eval.run_eval --report    # eval/report.md
+```
+
 ## Hızlı başlangıç
 
 Python 3.11+ gerekli (duckdb 2.x ve kagglehub 1.x bunu istiyor). Windows PowerShell:
@@ -78,7 +139,7 @@ dbt docs generate
 dbt docs serve                      # Ctrl+C ile kapat
 cd ..
 
-pytest                              # metrik katmanı, derleyici, doğrulayıcı (LLM'siz, ~200 test)
+pytest                              # metrik katmanı, derleyici, doğrulayıcı, API, arayüz (LLM'siz, 257 test)
 
 # Ajan: proje kökündeki .env dosyasına GROQ_API_KEY=... (https://console.groq.com, ücretsiz)
 python -m agent.cli "2017'de geç teslim oranı en yüksek 5 eyalet hangileri?"
@@ -86,7 +147,7 @@ python -m agent.cli --both "..."    # düz text-to-SQL ile yan yana
 
 # Değerlendirme (107 soru, iki ajan). Groq ücretsiz katmanında günlük limit yüzünden
 # 2-3 güne yayılır: sonuçlar önbellekte, aynı komut kaldığı yerden devam eder.
-python -m eval.run_eval
+python -m eval.run_eval --wait     # bütçe dolunca ertesi günü bekleyip devam eder
 python -m eval.run_eval --report    # eval/report.md
 
 # API ve arayüz
@@ -126,14 +187,15 @@ klasörünü taşırsan `load_raw.py`'yi yeniden çalıştır.
 ```
 scripts/        download_data.py, load_raw.py, run_sql.py,
                 export_dashboard_db.py, setup_metabase.py
-sql/            exploration.sql: marts üzerinde 10 keşif sorgusu
+sql/            exploration.sql: 10 keşif sorgusu; interview.sql: window, kohort, gaps & islands, huni
 analytics/      dbt projesi
   models/staging/{olist,rees}     ham veriyi adlandırma ve tip düzeltme (view)
   models/intermediate             int_olist__customer_versions (SCD2 versiyonları)
   models/marts/orders             Olist star schema
   models/marts/behavior           REES46 olay ve oturum modeli
   seeds/                          eksik kategori çevirileri
-docs/           data_dictionary.md (grain, ilişkiler, veri sorunları), model.md (model tasarımı)
+docs/           data_dictionary.md (grain, ilişkiler, veri sorunları), model.md (model tasarımı),
+                agent.md (ajan), deploy.md (CI, Docker, Render), interview.md (mülakat notları)
 metrics/        metrics.yml: metrik katmanı (21 metrik, 2 domain)
 agent/          LangGraph ajanı: plan.py, catalog.py, compiler.py, validator.py,
                 executor.py, graph.py, baseline.py (düz text-to-SQL), cli.py
@@ -266,6 +328,13 @@ veriden bağımsız yazılmış SQL'le karşılaştırılarak doğrulandı.
 - **REES46'da görüntülenen ürünün satın alınma oranı kategoriye göre 6 kat değişiyor.**
   Görüntülenen ürünün aynı oturumda satın alınma oranı elektronikte %3,9,
   giyimde %0,6.
+- **Tanım seçimi sonucu ikiye katlıyor.** Ekim'in ilk haftasında oturumların %6,8'inde
+  satın alma var; huni katı tanımlanırsa (aynı üründe görüntüle → sepet → satın al)
+  bu oran %2,9'a düşüyor, çünkü sepet olayları eksik kaydediliyor. Projede huni
+  adımları bu yüzden bağımsız bayraklarla tanımlı.
+
+Sorgular ve diğer analizler (kohort, gaps & islands, medyan teslim süresi):
+[sql/interview.sql](sql/interview.sql), açıklamalı hali [docs/interview.md](docs/interview.md).
 
 ## Testler
 
@@ -281,7 +350,7 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - SCD2: aralıklarda boşluk ya da çakışma yok; her sipariş, bağlı olduğu
   versiyonun geçerlilik aralığında.
 
-`pytest` (~200 test, LLM çağrısı yok; warehouse yoksa veriye bakan testler atlanır):
+`pytest` (257 test, LLM çağrısı yok; warehouse yoksa veriye bakan testler atlanır):
 - Metrik katmanı: her metrik her izinli boyutla derlenip çalışıyor; join'ler satır çoğaltmıyor.
 - Derleyici: domain kuralı, dönem kontrolü (tarih aralığı ve `year = ...` filtreleri), filtre
   çakışması, NULL boyutlu çok metrikli birleştirme, sıralama ve limit.
@@ -294,7 +363,34 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - [x] 4. hafta: gerçek veriye geçiş (Olist + REES46), iki alanlı model ve testler
 - [x] 5. hafta: metrik katmanı (`metrics.yml`) ve dashboard (Metabase)
 - [x] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
-- [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu (set ve koşucu hazır; tam koşu bekliyor)
+- [ ] 7. hafta: değerlendirme seti (107 soru) ve karşılaştırma tablosu (set ve koşucu hazır; tam koşu sürüyor)
 - [x] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit
 - [x] 9. hafta: CI (GitHub Actions: dbt + pytest + Docker; değerlendirme elle), Docker, Render blueprint (canlı demo için Render hesabı gerekiyor)
-- [ ] 10. hafta: toparlama
+- [x] 10. hafta: toparlama (mimari, bulgular, "Neleri farklı yapardım", [mülakat notları](docs/interview.md)); demo linki ve GIF canlı demodan sonra
+
+## Neleri farklı yapardım
+
+- **Değerlendirme setini en başta yazardım.** Sorular metrik katmanından sonra yazıldı,
+  hem de katalogu bilen biri tarafından. Bu GroundedSQL lehine bir yanlılık riski. Set
+  ilk haftada, veriyi bilmeyen birinin sorularıyla kurulsaydı hem metrik katmanını
+  yönlendirirdi hem de daha dürüst bir ölçüm olurdu.
+- **Üretimde hazır bir semantik katman kullanırdım.** Join, fan-out ve dönem kontrolünü
+  kendim yazmak öğretici oldu, ama dbt Semantic Layer (MetricFlow) ya da Cube bunları
+  zaten çözüyor. Benim katmanımda olup onlarda olmayan kısım ajana özgü bilgi: eş
+  anlamlılar, veri uyarıları, domain kuralları. Bunu hazır katmanın üstüne koyardım.
+- **Değerlendirmeyi birden fazla kez koşardım.** LLM cevapları koşudan koşuya değişiyor
+  (10 soruluk denemede 3. soru bir koşuda doğru, diğerinde eksikti). Tek koşu yerine 3
+  koşunun ortalaması ve aralığı daha anlamlı olurdu. Ücretsiz katmanın günlük limiti
+  buna izin vermedi.
+- **Birbirine bağlı veri seçerdim.** Olist ve REES46 ayrı şirketler. "Sepeti terk eden
+  kullanıcıların sipariş geçmişi" gibi asıl ilginç sorular bu yüzden sorulamıyor; proje
+  onları reddetmeyi ölçüyor.
+- **Satır bazında erişim kontrolü eklerdim.** Şu an sadece kolon kısıtı var (satıcı
+  ekibi müşteri kimliğini göremez). Gerçek bir satıcı panelinde "sadece kendi
+  siparişlerin" kuralı gerekir; bunun yeri derleyicinin ürettiği `where`.
+- **Anlatımı da ölçerdim.** Puanlama sonuç tablosuna bakıyor; LLM'in sonucu doğru
+  anlatıp anlatmadığı (doğru sayıyı yanlış yorumlamak) ölçülmüyor. Küçük bir insan
+  etiketli set ya da LLM-hakem eklerdim.
+- **Demoyu tam veriyle sunardım.** DuckDB tek dosya ve Render'ın ücretsiz katmanı 512 MB.
+  Bu yüzden demo REES46'nın ilk 3 gününü içeriyor. MotherDuck ya da Postgres ile tam
+  veri sunulabilirdi.

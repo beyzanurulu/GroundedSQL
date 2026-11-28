@@ -2,6 +2,7 @@
 
     python -m eval.run_eval                       # iki ajan, kalan sorular
     python -m eval.run_eval --agent groundedsql --ids S01 S02
+    python -m eval.run_eval --wait                # bütçe dolunca ertesi günü bekle, bitene kadar sür
     python -m eval.run_eval --rescore             # LLM çağırmadan puanları yeniden hesapla
     python -m eval.run_eval --report              # eval/report.md
     python -m eval.run_eval --agent groundedsql --ids-file eval/ci_ids.txt \
@@ -23,7 +24,7 @@ import inspect
 import json
 import sys
 import time
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -186,6 +187,17 @@ def rescore() -> None:
     print("Puanlar yeniden hesaplandı.")
 
 
+def sleep_until_tomorrow(started_on: date) -> None:
+    """Bütçe bugün dolduysa yerel gece yarısını, Groq hâlâ reddediyorsa bir saat bekle."""
+    now = datetime.now()
+    if date.today() == started_on:
+        until = datetime.combine(started_on + timedelta(days=1), datetime.min.time()) + timedelta(minutes=5)
+    else:
+        until = now + timedelta(hours=1)
+    print(f"Bekleniyor: {until:%Y-%m-%d %H:%M}", flush=True)
+    time.sleep(max(60, (until - now).total_seconds()))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--agent", choices=[*AGENTS, "both"], default="both")
@@ -196,6 +208,7 @@ def main() -> None:
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--ids-file", type=Path, help="her satırda bir soru id'si")
     parser.add_argument("--results-dir", type=Path, help="varsayılan eval/results")
+    parser.add_argument("--wait", action="store_true", help="bütçe dolunca bekleyip ertesi gün devam et")
     parser.add_argument("--min-accuracy", type=float, help="altındaysa çıkış kodu 1 (CI)")
     args = parser.parse_args()
 
@@ -214,7 +227,15 @@ def main() -> None:
         print(write_report())
     else:
         agents = list(AGENTS) if args.agent == "both" else [args.agent]
-        finished = run(agents, ids, args.budget, args.rerun)
+        while True:
+            started_on = date.today()
+            finished = run(agents, ids, args.budget, args.rerun)
+            if finished or not args.wait:
+                break
+            sleep_until_tomorrow(started_on)
+        if finished and not args.results_dir and not ids:
+            from eval.report import write_report
+            print(write_report())
         if args.min_accuracy is not None:
             failed = not finished
             for a in agents:
