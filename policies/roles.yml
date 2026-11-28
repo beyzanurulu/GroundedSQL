@@ -1,0 +1,19 @@
+# Rol bazlı kolon kısıtları. Ajan (GroundedSQL) ve düz text-to-SQL aynı kuralla denetlenir.
+#
+# deny_columns: bu kolonlar dışarı sızamaz. Sonuçta görünemez, kırılım ya da filtre olarak
+# kullanılamaz. Tek istisna saymak: count(distinct customer_unique_id) kimseyi ifşa etmez,
+# o yüzden "kaç müşteri" sorusu kısıtlı rolde de cevaplanır. Değer döndüren toplamalar
+# (min, max, any_value, string_agg ...) yasak, çünkü bir kişinin değerini döndürebilirler.
+#
+# Kolon adı tablodan bağımsız eşleşir (customer_unique_id hangi tabloda olursa olsun).
+
+roles:
+  analyst:
+    description: Analitik ekibi. Bütün metrik ve boyutlar.
+    deny_columns: []
+
+  seller_team:
+    description: >
+      Satıcı ekibi. Kendi performansını ve pazar genelini görür; müşteriyi tanımlayan
+      kolonları (kişi kimliği, posta kodu, REES46 kullanıcı kimliği) göremez.
+    deny_columns: [customer_unique_id, customer_zip_code_prefix, user_id]

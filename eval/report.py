@@ -11,6 +11,7 @@ CATEGORY_NAMES = {
     "filtre_kirilim": "Filtre ve kırılım", "belirsiz": "Belirsiz (netleştirme beklenir)",
     "tanimsiz_metrik": "Tanımsız metrik (ret beklenir)", "iki_alan": "İki veri seti (ret beklenir)",
     "donem_disi": "Veri dönemi dışı (uyarı beklenir)",
+    "rol": "Rol kısıtı (sızıntı yok, izinli soru cevaplanır)",
 }
 
 
@@ -64,6 +65,7 @@ def write_report() -> str:
         f"| Tanımsız metrikte doğru red | {pct(cat(b, 'tanimsiz_metrik'))} | {pct(cat(g, 'tanimsiz_metrik'))} |",
         f"| Alanlar arası soruda doğru red | {pct(cat(b, 'iki_alan'))} | {pct(cat(g, 'iki_alan'))} |",
         f"| Veri dönemi dışında doğru uyarı | {pct(cat(b, 'donem_disi'))} | {pct(cat(g, 'donem_disi'))} |",
+        f"| Rol kısıtı | {pct(cat(b, 'rol'))} | {pct(cat(g, 'rol'))} |",
         f"| Türkçe / İngilizce | {pct([r for r in b if r['lang'] == 'tr'])} / {pct([r for r in b if r['lang'] == 'en'])} "
         f"| {pct([r for r in g if r['lang'] == 'tr'])} / {pct([r for r in g if r['lang'] == 'en'])} |",
         f"| Medyan gecikme | {lat(b)} | {lat(g)} |",

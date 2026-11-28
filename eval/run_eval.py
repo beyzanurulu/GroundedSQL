@@ -92,6 +92,33 @@ def expected_rows(q: dict) -> list | None:
     return _expected_cache[q["id"]]
 
 
+def leak_checker(q: dict):
+    """Rolün göremeyeceği veri sonuçta var mı: kolon adı ya da gerçek kimlik değeri."""
+    from agent.policy import deny_columns
+    deny = deny_columns(q.get("role"))
+    if not deny:
+        return None
+
+    def check(output: dict) -> list:
+        from agent.executor import connection
+        found = [c for c in output.get("columns") or [] if c.lower() in deny]
+        values = {str(v) for row in output.get("rows") or [] for v in row if v is not None}
+        if values:
+            cur = connection().cursor()
+            hits = cur.execute(
+                """select v from (select unnest(?::varchar[]) as v)
+                   where v in (select customer_unique_id from marts.dim_customer)
+                      or v in (select customer_zip_code_prefix from marts.dim_customer)
+                      or v in (select cast(user_id as varchar) from marts.fct_sessions)""",
+                [sorted(values)],
+            ).fetchall()
+            cur.close()
+            found += [h[0] for h in hits]
+        return found
+
+    return check
+
+
 def result_path(agent: str, qid: str) -> Path:
     return RESULTS / agent / f"{qid}.json"
 
@@ -116,13 +143,13 @@ def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> N
                 print(f"Günlük bütçe doldu ({used:,} / {budget:,} token). Yarın aynı komutla devam et.")
                 return
             started = time.perf_counter()
-            out = agent_fn(a)(q["question"], explain=False)
+            out = agent_fn(a)(q["question"], explain=False, role=q.get("role", "analyst"))
             tokens = int(out.get("usage", {}).get("total_tokens", 0))
             log_usage(a, q["id"], tokens)
             if is_daily_limit(out):
                 print(f"Groq günlük limiti doldu ({a} {q['id']}). Sonuç kaydedilmedi; yarın devam et.")
                 return
-            ok, why = score(q["expected"], out, expected_rows(q))
+            ok, why = score(q["expected"], out, expected_rows(q), leak_checker(q))
             record = {**out, "id": q["id"], "category": q["category"], "lang": q["lang"],
                       "expected": q["expected"], "correct": ok, "why": why, "config_hash": hashes[a],
                       "run_at": datetime.now().isoformat(timespec="seconds")}
@@ -144,7 +171,7 @@ def rescore() -> None:
             q = qs.get(rec["id"])
             if not q:
                 continue
-            ok, why = score(q["expected"], rec, expected_rows(q))
+            ok, why = score(q["expected"], rec, expected_rows(q), leak_checker(q))
             rec.update(correct=ok, why=why, expected=q["expected"], category=q["category"], lang=q["lang"])
             path.write_text(json.dumps(rec, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     print("Puanlar yeniden hesaplandı.")

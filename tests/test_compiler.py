@@ -142,7 +142,9 @@ def test_every_compiled_plan_passes_validator():
 def con():
     if not DB.exists():
         pytest.skip("warehouse.duckdb yok")
-    c = duckdb.connect(str(DB), read_only=True)
+    # Ajanla aynı bağlantı: DuckDB aynı süreçte aynı dosyaya farklı ayarlarla ikinci bağlantıya izin vermiyor.
+    from agent.executor import connection
+    c = connection().cursor()
     yield c
     c.close()
 

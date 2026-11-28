@@ -27,6 +27,7 @@ from agent.compiler import PlanError, compile_plan, load_spec
 from agent.executor import ExecutionError, estimate_cost, run_query, to_records, MAX_ESTIMATED_ROWS
 from agent.llm import add_usage, chat
 from agent.plan import QueryPlan
+from agent.policy import DEFAULT_ROLE, UnknownRole, deny_columns
 from agent.validator import validate_sql
 
 MAX_ATTEMPTS = 2
@@ -110,6 +111,7 @@ class State(TypedDict, total=False):
     usage: dict
     timings: dict
     explain: bool  # False: anlatım adımları (LLM) atlanır; değerlendirme sadece sonuca bakar
+    role: str      # policies/roles.yml
 
 
 def timed(name):
@@ -161,7 +163,7 @@ def compile_node(state: State) -> dict:
         return {"error": {"code": "unknown_value", "message": detail, "suggestions": []}}
     plan = plan.model_copy(update={"filters": filters})
     try:
-        compiled = compile_plan(spec, plan)
+        compiled = compile_plan(spec, plan, deny_columns(state.get("role")))
     except PlanError as e:
         return {"error": {"code": e.code, "message": e.message, "suggestions": e.suggestions}}
     return {"plan": plan.model_dump(), "sql": compiled.sql, "domain": compiled.domain,
@@ -170,7 +172,7 @@ def compile_node(state: State) -> dict:
 
 @timed("validate")
 def validate_node(state: State) -> dict:
-    v = validate_sql(state["sql"], load_spec(), single_domain=True)
+    v = validate_sql(state["sql"], load_spec(), single_domain=True, deny_columns=deny_columns(state.get("role")))
     if not v.ok:
         return {"error": {"code": "invalid_sql", "message": " ".join(v.errors), "suggestions": []}}
     return {}
@@ -274,6 +276,7 @@ def respond_node(state: State) -> dict:
     err = state.get("error") or {"code": "unknown", "message": "Bilinmeyen hata", "suggestions": []}
     code = err["code"]
     status = {"cross_domain": "rejected:cross_domain", "undefined_metric": "rejected:undefined_metric",
+              "role_denied": "rejected:role_denied",
               "out_of_period": "rejected:out_of_period", "filter_conflict": "rejected:filter_conflict"}.get(code, f"error:{code}")
     if code in ("llm_error", "internal"):
         return {"answer": f"Bir hata oluştu: {err['message']}", "status": status}
@@ -354,13 +357,18 @@ def build_graph():
 _graph = None
 
 
-def ask(question: str, explain: bool = True) -> dict:
+def ask(question: str, explain: bool = True, role: str = DEFAULT_ROLE) -> dict:
     global _graph
     if _graph is None:
         _graph = build_graph()
     started = time.perf_counter()
     try:
-        state = _graph.invoke({"question": question, "attempts": 0, "usage": {}, "timings": {}, "explain": explain})
+        deny_columns(role)  # tanımsız rol: hemen hata
+        state = _graph.invoke({"question": question, "attempts": 0, "usage": {}, "timings": {},
+                               "explain": explain, "role": role})
+    except UnknownRole as e:
+        state = {"status": "error:unknown_role", "answer": str(e),
+                 "error": {"code": "unknown_role", "message": str(e), "suggestions": []}}
     except Exception as e:  # beklenmedik hata: toplu çalıştırmada (değerlendirme) koşu durmasın
         state = {"status": "error:internal", "answer": "",
                  "error": {"code": "internal", "message": f"{type(e).__name__}: {str(e).splitlines()[0][:300]}",
@@ -368,6 +376,7 @@ def ask(question: str, explain: bool = True) -> dict:
     result = state.get("result") or {}
     return {
         "agent": "groundedsql",
+        "role": role,
         "question": question,
         "status": state.get("status", "error"),
         "answer": state.get("answer", ""),

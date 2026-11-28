@@ -37,6 +37,42 @@ class Validation:
     domains: set[str] = field(default_factory=set)
 
 
+def _inside_count(node: exp.Expression) -> bool:
+    """Kolon bir count / approx_count_distinct argümanı mı? (FILTER ya da OVER koşulu değil)"""
+    child, parent = node, node.parent
+    while parent is not None:
+        if isinstance(parent, (exp.Count, exp.ApproxDistinct)) and child is not parent.args.get("filter"):
+            return True
+        if isinstance(parent, (exp.Filter, exp.Where, exp.Group, exp.Order, exp.Having, exp.Window)):
+            return False
+        child, parent = parent, parent.parent
+    return False
+
+
+def _star_over_table(stmt: exp.Expression) -> bool:
+    """Bir '*' (ya da 't.*') gerçek bir tablodan mı seçiyor?
+
+    CTE ya da alt sorgudan '*' serbest: o kaynakların kendi kolonları ayrıca denetleniyor
+    (derleyicinin 'select * from m0' kalıbı). Kapsam çözülemezse güvenli tarafta kalınır.
+    """
+    try:
+        scopes = traverse_scope(stmt)
+    except Exception:
+        return True
+    for scope in scopes:
+        stars = [s for s in scope.expression.find_all(exp.Star)
+                 if s.find_ancestor(exp.Select) is scope.expression
+                 and not isinstance(s.parent, exp.Func)]  # count(*) kolon döndürmez
+        if not stars:
+            continue
+        for star in stars:
+            qualifier = star.parent.table if isinstance(star.parent, exp.Column) else None
+            sources = {qualifier: scope.sources.get(qualifier)} if qualifier else scope.sources
+            if any(not isinstance(src, Scope) for src in sources.values()):
+                return True
+    return False
+
+
 def allowed_relations(spec: dict) -> dict[str, str]:
     """'marts.fct_orders' -> 'orders' gibi, izinli tablo -> domain."""
     return {m["relation"].lower(): m["domain"] for m in spec["models"].values()}
@@ -104,12 +140,15 @@ def validate_sql(
         )
 
     if deny_columns:
-        used = {c.name.lower() for c in stmt.find_all(exp.Column)}
-        hidden = sorted(used & {c.lower() for c in deny_columns})
-        if hidden:
-            errors.append(f"Bu rol şu kolonları göremez: {', '.join(hidden)}.")
-        if any(True for _ in stmt.find_all(exp.Star)):
-            errors.append("Kısıtlı rolde 'select *' kullanılamaz.")
+        deny = {c.lower() for c in deny_columns}
+        # Kısıtlı kolon sadece sayılabilir: count(...) / count(distinct ...) kimseyi ifşa etmez.
+        # Seçmek, kırmak, filtrelemek ya da min/max gibi değer döndüren bir toplamada kullanmak yasak.
+        exposed = sorted({c.name.lower() for c in stmt.find_all(exp.Column)
+                          if c.name.lower() in deny and not _inside_count(c)})
+        if exposed:
+            errors.append(f"Bu rol şu kolonları göremez: {', '.join(exposed)}.")
+        if _star_over_table(stmt):
+            errors.append("Kısıtlı rolde gerçek bir tablodan 'select *' kullanılamaz.")
         if any(isinstance(n, exp.Columns) or (isinstance(n, exp.Anonymous) and n.name.lower() == "columns")
                for n in stmt.walk()):
             errors.append("Kısıtlı rolde columns(...) kullanılamaz.")

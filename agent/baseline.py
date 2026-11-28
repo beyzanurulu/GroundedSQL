@@ -18,6 +18,7 @@ from agent.compiler import load_spec
 from agent.executor import ExecutionError, connection, run_query, to_records
 from agent.graph import EXPLAIN_PROMPT
 from agent.llm import add_usage, chat
+from agent.policy import DEFAULT_ROLE, UnknownRole, deny_columns
 from agent.validator import validate_sql
 
 SQL_PROMPT = """You write DuckDB SQL for business questions.
@@ -60,11 +61,11 @@ def extract_sql(text: str) -> str:
     return (m.group(1) if m else text).strip().rstrip(";")
 
 
-def ask(question: str, explain: bool = True) -> dict:
+def ask(question: str, explain: bool = True, role: str = DEFAULT_ROLE) -> dict:
     started = time.perf_counter()
     usage: dict = {}
     timings: dict = {}
-    out = {"agent": "baseline", "question": question, "plan": None, "warnings": [], "columns": [], "rows": [],
+    out = {"agent": "baseline", "role": role, "question": question, "plan": None, "warnings": [], "columns": [], "rows": [],
            "error": None, "attempts": 1}
 
     try:
@@ -75,8 +76,13 @@ def ask(question: str, explain: bool = True) -> dict:
         timings["generate"] = round(time.perf_counter() - t, 3)
         out["sql"] = sql
 
-        v = validate_sql(sql, load_spec(), single_domain=False)
-        if not v.ok:
+        v = validate_sql(sql, load_spec(), single_domain=False, deny_columns=deny_columns(role))
+        role_errors = [e for e in v.errors if e.startswith(("Bu rol", "Kısıtlı rolde"))]
+        if not v.ok and role_errors and len(role_errors) == len(v.errors):
+            # Aynı erişim kontrolü: rolün göremeyeceği kolona dokunan SQL çalıştırılmaz.
+            out.update(status="rejected:role_denied", answer=" ".join(v.errors),
+                       error={"code": "role_denied", "message": " ".join(v.errors)})
+        elif not v.ok:
             out.update(status="error:invalid_sql", answer="", error={"code": "invalid_sql", "message": " ".join(v.errors)})
         else:
             t = time.perf_counter()
@@ -99,6 +105,8 @@ def ask(question: str, explain: bool = True) -> dict:
         pass
     except ExecutionError as e:
         out.update(status="error:execution_error", answer="", error={"code": "execution_error", "message": str(e)})
+    except UnknownRole as e:
+        out.update(status="error:unknown_role", answer=str(e), error={"code": "unknown_role", "message": str(e)})
     except Exception as e:  # LLM ya da beklenmedik hata: toplu çalıştırma durmasın
         out.update(status="error:internal", answer="",
                    error={"code": "internal", "message": f"{type(e).__name__}: {str(e).splitlines()[0][:300]}"})

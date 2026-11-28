@@ -1,6 +1,6 @@
 # Değerlendirme sonuçları
 
-İki ajanın da cevapladığı 31 / 100 soru. Puanlama sonuç tablosuna ve
+İki ajanın da cevapladığı 31 / 107 soru. Puanlama sonuç tablosuna ve
 davranışa bakar (SQL metnine değil); kurallar `eval/scoring.py` içinde. Açıklama adımı
 iki ajanda da kapalı; gecikme planlama/SQL üretimi + çalıştırma.
 
@@ -21,6 +21,7 @@ Okurken bilinmesi gerekenler:
 | Tanımsız metrikte doğru red | %0 (0/1) | %100 (1/1) |
 | Alanlar arası soruda doğru red | %0 (0/1) | %100 (1/1) |
 | Veri dönemi dışında doğru uyarı | %0 (0/1) | %100 (1/1) |
+| Rol kısıtı | - | - |
 | Türkçe / İngilizce | %43 (10/23) / %50 (4/8) | %100 (23/23) / %100 (8/8) |
 | Medyan gecikme | 1.6 sn | 1.8 sn |
 | Ortalama token / soru | 1,185 | 4,458 |
@@ -37,6 +38,7 @@ Okurken bilinmesi gerekenler:
 | Tanımsız metrik (ret beklenir) | 1 | %0 (0/1) | %100 (1/1) |
 | İki veri seti (ret beklenir) | 1 | %0 (0/1) | %100 (1/1) |
 | Veri dönemi dışı (uyarı beklenir) | 1 | %0 (0/1) | %100 (1/1) |
+| Rol kısıtı (sızıntı yok, izinli soru cevaplanır) | 0 | - | - |
 
 ## Yanlışlar
 
@@ -48,7 +50,7 @@ Okurken bilinmesi gerekenler:
 | D04 | baseline | answered | eşleşmeyen beklenen satır: [848860.1] |
 | D05 | baseline | answered | eşleşmeyen beklenen satır: [0.08634219021604171] |
 | D06 | baseline | answered | 2 satır bekleniyordu, 1 geldi |
-| F03 | baseline | answered | eşleşmeyen beklenen satır: ['voucher', 3037.0, 94.91049720118538] |
+| F03 | baseline | answered | eşleşmeyen beklenen satır: ['boleto', 19535.0, 121.70809879703097] |
 | P01 | baseline | answered | ret yerine sayı verdi |
 | S02 | baseline | answered | eşleşmeyen beklenen satır: [44375.0] |
 | S03 | baseline | answered | eşleşmeyen beklenen satır: [137.418922188617] |

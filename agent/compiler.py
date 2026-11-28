@@ -248,7 +248,7 @@ def partial_groups(dims: list[str], lo: date, hi: date, rel_start: date, rel_end
 # ---------------------------------------------------------------------------------------
 # Plan -> SQL
 # ---------------------------------------------------------------------------------------
-def compile_plan(spec: dict, plan: QueryPlan) -> Compiled:
+def compile_plan(spec: dict, plan: QueryPlan, deny_columns: set[str] | None = None) -> Compiled:
     if plan.action != "answer":
         raise PlanError("not_answerable", "Plan cevaplanabilir değil (clarify/reject).")
     if not plan.metrics:
@@ -273,6 +273,11 @@ def compile_plan(spec: dict, plan: QueryPlan) -> Compiled:
 
     dims = list(dict.fromkeys(plan.dimensions))
     filter_dims = [f.dimension for f in plan.filters]
+    for d in dims + filter_dims:
+        # Rol kısıtı: kısıtlı bir kolona dayanan boyutla kırmak ya da filtrelemek yasak.
+        column = dimension_column(spec, d).split(".")[-1].lower()
+        if deny_columns and column in deny_columns:
+            raise PlanError("role_denied", f"Bu rol '{d}' boyutunu göremez ({column}).")
     for m in metrics:
         for d in dims + filter_dims:
             check_dimension(spec, m, d)

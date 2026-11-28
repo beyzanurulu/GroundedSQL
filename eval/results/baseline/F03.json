@@ -61,7 +61,7 @@
   "n_dims": 1
  },
  "correct": false,
- "why": "eşleşmeyen beklenen satır: ['voucher', 3037.0, 94.91049720118538]",
+ "why": "eşleşmeyen beklenen satır: ['boleto', 19535.0, 121.70809879703097]",
  "config_hash": "84a45d96e905c71a",
  "run_at": "2026-11-28T17:07:06"
 }

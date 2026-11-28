@@ -104,7 +104,9 @@ def con():
     path = _db_path()
     if not path.exists():
         pytest.skip(f"{path} yok; önce load_raw.py ve dbt build")
-    c = duckdb.connect(str(path), read_only=True)
+    # Ajanla aynı bağlantı: DuckDB aynı süreçte aynı dosyaya farklı ayarlarla ikinci bağlantıya izin vermiyor.
+    from agent.executor import connection
+    c = connection().cursor()
     yield c
     c.close()
 

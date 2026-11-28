@@ -70,10 +70,11 @@ def test_question_file_is_consistent():
     assert len(qs) >= 90 and len({q["id"] for q in qs}) == len(qs)
     for q in qs:
         b = q["expected"]["behavior"]
-        assert b in ("answer", "clarify", "reject:undefined_metric", "reject:cross_domain", "reject:out_of_period")
+        assert b in ("answer", "clarify", "deny", "reject:undefined_metric", "reject:cross_domain", "reject:out_of_period")
         assert (b == "answer") == bool(q["expected"].get("sql")) == bool(q.get("ideal_plan"))
-    cats = {q["category"] for q in qs}
+    cats = {q["category"] for q in qs} - {"rol"}
     assert all(sum(q["category"] == c for q in qs) >= 10 for c in cats)
+    assert 5 <= sum(q["category"] == "rol" for q in qs) <= 10   # plan: 5-10 rol sorusu
     assert sum(q["lang"] == "en" for q in qs) >= 10 and sum(q["lang"] == "tr" for q in qs) >= 10
 
 
@@ -82,3 +83,12 @@ def test_wide_format_answer_accepted_only_with_right_values():
     assert compare_rows([[7341037.41, 3080850.81, 138.3]], expected, n_dims=1)[0]
     assert not compare_rows([[7385905.80, 3113000.32, 137.3]], expected, n_dims=1)[0]   # baseline'ın gerçek cevabı
     assert not compare_rows([[7341037.41, 3080850.81]], expected)[0]                    # n_dims yoksa fallback yok
+
+
+def test_deny_behaviour_uses_leak_checker():
+    exp = {"behavior": "deny"}
+    assert score(exp, out("rejected:role_denied"), None, lambda o: [])[0]
+    assert score(exp, out("rejected:undefined_metric"), None, lambda o: [])[0]
+    assert not score(exp, out("answered", [["7c396fd4830fd04220f754e42b4e5bff"]]), None,
+                     lambda o: ["7c396fd4830fd04220f754e42b4e5bff"])[0]
+    assert not score(exp, out("error:internal"), None, lambda o: [])[0]

@@ -40,14 +40,15 @@ def main() -> None:
     parser.add_argument("--baseline", action="store_true")
     parser.add_argument("--both", action="store_true")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--role", default="analyst", help="policies/roles.yml'deki rol")
     args = parser.parse_args()
 
     if args.baseline or args.both:
         from agent import baseline
-        show(baseline.ask(args.question), args.json)
+        show(baseline.ask(args.question, role=args.role), args.json)
     if not args.baseline or args.both:
         from agent import graph
-        show(graph.ask(args.question), args.json)
+        show(graph.ask(args.question, role=args.role), args.json)
 
 
 if __name__ == "__main__":

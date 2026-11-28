@@ -78,6 +78,42 @@ GroundedSQL'de LLM SQL yazmadığı için asıl risk baseline'da (LLM'in yazdı�
      satır çoğaltmadıkları testlerle kontrol ediliyor.
    - 60 saniye zaman aşımı, aynı anda en fazla 2 sorgu.
 
+## Roller
+
+`policies/roles.yml` her rol için göremeyeceği kolonları tanımlar. `seller_team`
+müşteriyi tanımlayan kolonları (`customer_unique_id`, `customer_zip_code_prefix`,
+REES46 `user_id`) göremez.
+
+Kural: bu kolonlar sonuçta görünemez, kırılım ya da filtre olarak kullanılamaz; sadece
+**sayılabilir**. `count(distinct customer_unique_id)` kimseyi ifşa etmez, o yüzden
+"kaç müşteri" sorusu kısıtlı rolde de cevaplanır. `min()`, `string_agg()` gibi değer
+döndüren toplamalar, `FILTER` / `OVER` / `ORDER BY` içinde kullanım ve gerçek bir
+tablodan `select *` yasak. Kontrol SQL doğrulayıcısında; iki ajan da aynı kuraldan geçer.
+
+GroundedSQL'de bu kolonlar metrik katmanında zaten boyut olarak yok: kişisel veri
+istenen bir soru plan aşamasında cevaplanamaz. Doğrulayıcı ikinci güvence. Baseline'da
+ise LLM `select customer_unique_id ...` yazıyor ve doğrulayıcı onu durduruyor
+(`rejected:role_denied`).
+
+## API ve arayüz
+
+```powershell
+uvicorn api.main:app --reload        # http://localhost:8000/docs
+streamlit run app/ui.py              # http://localhost:8501
+```
+
+| Uç nokta | |
+|---|---|
+| `POST /ask` | `{"question", "role", "agent": "groundedsql" \| "baseline", "explain"}` → cevap, durum, kullanılan metrikler, SQL, sonuç tablosu, uyarılar, süre, token |
+| `GET /metrics` | metrik kataloğu |
+| `GET /roles` | roller ve gizli kolonları |
+| `GET /health` | veritabanı erişimi |
+
+Streamlit arayüzünde soru kutusu, rol seçimi, örnek sorular, sonuç tablosu, uyarılar,
+"SQL'i göster" ve iki ajanı yan yana gösteren karşılaştırma var. `API_URL` verilirse
+API'ye istek atar, verilmezse ajanı doğrudan çağırır. Link ile soru sorulabiliyor:
+`?q=<soru>&role=seller_team&compare=1`.
+
 ## LLM
 
 Groq, ücretsiz katman. İki rol:

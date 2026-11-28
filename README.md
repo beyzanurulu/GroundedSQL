@@ -7,7 +7,8 @@ sayede "GMV" ya da "geç teslim oranı" her soruda aynı şekilde hesaplanır.
 
 > **Durum:** Gerçek veri üzerinde iki alanlı model (4. hafta), metrik katmanı ve
 > Metabase dashboard'u (5. hafta), LangGraph ajanı ve karşılaştırma için düz
-> text-to-SQL (6. hafta) tamam. Değerlendirme seti sırada (bkz. [Yol haritası](#yol-haritası)).
+> text-to-SQL (6. hafta), rol bazlı kolon kısıtları, FastAPI ve Streamlit (8. hafta) tamam.
+> Değerlendirme seti (7. hafta) hazır; tam koşu kod oturunca yapılacak (bkz. [Yol haritası](#yol-haritası)).
 > İlk 3 haftanın TPC-DS (sentetik veri) üzerindeki hali `tpcds-archive` dalında.
 
 ## Veri
@@ -44,7 +45,10 @@ LLM (Groq, `gpt-oss-120b`) soruyu bir plana çevirir: metrik, kırılım, filtre
 aralığı ya da "netleştir / reddet". SQL'i `agent/compiler.py` `metrics.yml`'den üretir;
 tanımsız metrik, iki veri setini birleştiren soru ve veri dönemi dışı soru kodda
 yakalanır. SQL bir doğrulayıcıdan (sqlglot) ve kısıtlı bir çalıştırıcıdan (salt okunur,
-dosya erişimi kapalı, maliyet ve zaman sınırı) geçer, sonucu LLM anlatır.
+dosya erişimi kapalı, maliyet ve zaman sınırı) geçer, sonucu LLM anlatır. Rol bazlı
+kolon kısıtları (`policies/roles.yml`) aynı doğrulayıcıda: satıcı ekibi müşteri kimliklerini
+göremez ama "kaç müşteri" sorusunu cevaplayabilir (saymak serbest). FastAPI (`POST /ask`)
+ve Streamlit arayüzü var.
 
 Elle seçilmiş 10 soruluk ilk denemede GroundedSQL 9 soruda beklenen davranışı gösterdi,
 düz text-to-SQL 1'inde (2'sinde kısmen). Baseline'ın hataları SQL değil iş tanımı hataları: GMV'ye
@@ -77,10 +81,15 @@ pytest                              # metrik katmanı, derleyici, doğrulayıcı
 python -m agent.cli "2017'de geç teslim oranı en yüksek 5 eyalet hangileri?"
 python -m agent.cli --both "..."    # düz text-to-SQL ile yan yana
 
-# Değerlendirme (100 soru, iki ajan). Groq ücretsiz katmanında günlük limit yüzünden
+# Değerlendirme (107 soru, iki ajan). Groq ücretsiz katmanında günlük limit yüzünden
 # 2-3 güne yayılır: sonuçlar önbellekte, aynı komut kaldığı yerden devam eder.
 python -m eval.run_eval
 python -m eval.run_eval --report    # eval/report.md
+
+# API ve arayüz
+uvicorn api.main:app --reload        # http://localhost:8000/docs
+streamlit run app/ui.py              # http://localhost:8501
+python -m agent.cli --role seller_team "En çok harcama yapan 10 müşteri kim?"
 
 # Dashboard (Docker Desktop açık olmalı)
 python scripts/export_dashboard_db.py
@@ -122,8 +131,10 @@ agent/          LangGraph ajanı: plan.py, catalog.py, compiler.py, validator.py
                 executor.py, graph.py, baseline.py (düz text-to-SQL), cli.py
 dashboard/      docker-compose.yml (Metabase + DuckDB sürücüsü)
 tests/          pytest: metrik katmanı, derleyici, doğrulayıcı, puanlama, regresyonlar
-eval/           questions.jsonl (100 soru), build_questions.py, run_eval.py, scoring.py, report.py
-api/ app/ policies/   (8. hafta)
+eval/           questions.jsonl (107 soru), build_questions.py, run_eval.py, scoring.py, report.py
+policies/       roles.yml: rol -> göremeyeceği kolonlar
+api/            main.py: FastAPI (POST /ask, /metrics, /roles, /health)
+app/            ui.py: Streamlit arayüzü
 ```
 
 ## Model
@@ -273,7 +284,7 @@ kaynakta kargo tarihi sipariş tarihinden önce olan 166 sipariş.
 - [x] 4. hafta: gerçek veriye geçiş (Olist + REES46), iki alanlı model ve testler
 - [x] 5. hafta: metrik katmanı (`metrics.yml`) ve dashboard (Metabase)
 - [x] 6. hafta: LangGraph ajanı ve baseline text-to-SQL
-- [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu
-- [ ] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit
+- [ ] 7. hafta: değerlendirme seti (~100 soru) ve karşılaştırma tablosu (set ve koşucu hazır; tam koşu bekliyor)
+- [x] 8. hafta: rol bazlı kolon kısıtları, FastAPI + Streamlit
 - [ ] 9. hafta: CI (GitHub Actions), Docker, canlı demo
 - [ ] 10. hafta: toparlama
