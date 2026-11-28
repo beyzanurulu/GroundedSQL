@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "Ortalama sepet tutarı nedir?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "average_order_value"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect sum(f.price) / count(distinct f.order_id) as average_order_value\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable'))\n)\nselect * from m0",
+ "warnings": [
+  "Kategori ya da satıcı kırılımında sadece o kategorinin/satıcının ürünleri sayılır."
+ ],
+ "columns": [
+  "average_order_value"
+ ],
+ "rows": [
+  [
+   137.418922188617
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4096,
+  "output_tokens": 254,
+  "total_tokens": 4350,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.764,
+  "compile": 0.056,
+  "validate": 0.059,
+  "cost": 0.003,
+  "execute": 0.032
+ },
+ "latency_s": 1.92,
+ "id": "S03",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) / count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:12:30"
+}

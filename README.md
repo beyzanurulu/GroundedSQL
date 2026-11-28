@@ -77,6 +77,11 @@ pytest                              # metrik katmanı, derleyici, doğrulayıcı
 python -m agent.cli "2017'de geç teslim oranı en yüksek 5 eyalet hangileri?"
 python -m agent.cli --both "..."    # düz text-to-SQL ile yan yana
 
+# Değerlendirme (100 soru, iki ajan). Groq ücretsiz katmanında günlük limit yüzünden
+# 2-3 güne yayılır: sonuçlar önbellekte, aynı komut kaldığı yerden devam eder.
+python -m eval.run_eval
+python -m eval.run_eval --report    # eval/report.md
+
 # Dashboard (Docker Desktop açık olmalı)
 python scripts/export_dashboard_db.py
 docker compose -f dashboard/docker-compose.yml up -d
@@ -116,8 +121,9 @@ metrics/        metrics.yml: metrik katmanı (21 metrik, 2 domain)
 agent/          LangGraph ajanı: plan.py, catalog.py, compiler.py, validator.py,
                 executor.py, graph.py, baseline.py (düz text-to-SQL), cli.py
 dashboard/      docker-compose.yml (Metabase + DuckDB sürücüsü)
-tests/          pytest: metrik katmanı, derleyici, doğrulayıcı, regresyonlar
-api/ app/ eval/ policies/   (6-9. hafta)
+tests/          pytest: metrik katmanı, derleyici, doğrulayıcı, puanlama, regresyonlar
+eval/           questions.jsonl (100 soru), build_questions.py, run_eval.py, scoring.py, report.py
+api/ app/ policies/   (8. hafta)
 ```
 
 ## Model

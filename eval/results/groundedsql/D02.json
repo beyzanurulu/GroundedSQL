@@ -1,0 +1,76 @@
+{
+ "agent": "groundedsql",
+ "question": "Show the monthly order count for Q2 2018.",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "order_count"
+  ],
+  "dimensions": [
+   "year_month"
+  ],
+  "filters": [],
+  "date_from": "2018-04-01",
+  "date_to": "2018-06-30",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect dim_date.year_month as year_month, count(distinct f.order_id) as order_count\nfrom marts.fct_order_items f\njoin marts.dim_date dim_date on dim_date.date = f.order_date\nwhere (f.order_status not in ('canceled', 'unavailable')) and (f.order_date >= date '2018-04-01' and f.order_date <= date '2018-06-30')\ngroup by all\n)\nselect * from m0\norder by year_month\nlimit 501",
+ "warnings": [
+  "2016 ve 2018 kısmi yıllar: 2016 sadece Eylül-Aralık (çoğu Ekim), 2018 Ağustos sonunda bitiyor. Yıllık karşılaştırmada aynı ayları kıyasla (ör. 2017-01..08 ile 2018-01..08). 2018-Q3 sadece Temmuz-Ağustos.",
+  "Ürün satırı olmayan 8 sipariş (created/invoiced/shipped) sayılmaz.",
+  "İptal edilen siparişlerin sayısı için canceled_order_count."
+ ],
+ "columns": [
+  "year_month",
+  "order_count"
+ ],
+ "rows": [
+  [
+   "2018-04",
+   6919
+  ],
+  [
+   "2018-05",
+   6833
+  ],
+  [
+   "2018-06",
+   6145
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4098,
+  "output_tokens": 376,
+  "total_tokens": 4474,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.719,
+  "compile": 0.057,
+  "validate": 0.051,
+  "cost": 0.004,
+  "execute": 0.021
+ },
+ "latency_s": 1.86,
+ "id": "D02",
+ "category": "tarih_araligi",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select strftime(order_date, '%Y-%m') as ym, count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2018-04-01' and '2018-06-30' group by 1",
+  "match": "exact",
+  "n_dims": 1
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:26:09"
+}

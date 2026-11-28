@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "2018'de kaç aktif satıcı vardı?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "active_sellers_2018"
+ ],
+ "rows": [
+  [
+   2383
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT COUNT(DISTINCT seller_id) AS active_sellers_2018\nFROM marts.fct_order_items\nWHERE order_date >= DATE '2018-01-01'\n  AND order_date < DATE '2019-01-01'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 1318,
+  "output_tokens": 324,
+  "total_tokens": 1642,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.592,
+  "execute": 0.007
+ },
+ "latency_s": 1.66,
+ "id": "S10",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(distinct seller_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2018-01-01' and '2018-12-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [2354.0]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:18:40"
+}

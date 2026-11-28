@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "How many sessions were there in October 2019?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "october_2019_sessions"
+ ],
+ "rows": [
+  [
+   9244421
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT COUNT(*) AS october_2019_sessions\nFROM marts.fct_sessions\nWHERE session_date BETWEEN DATE '2019-10-01' AND DATE '2019-10-31'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 807,
+  "output_tokens": 178,
+  "total_tokens": 985,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.417,
+  "execute": 0.003
+ },
+ "latency_s": 1.45,
+ "id": "S16",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_sessions",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:23:35"
+}

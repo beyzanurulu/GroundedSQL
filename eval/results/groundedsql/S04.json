@@ -1,0 +1,60 @@
+{
+ "agent": "groundedsql",
+ "question": "Müşterinin ödediği tutarın ne kadarı kargo ücreti?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "freight_share"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect sum(f.freight_value) / nullif(sum(f.price + f.freight_value), 0) as freight_share\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable'))\n)\nselect * from m0",
+ "warnings": [],
+ "columns": [
+  "freight_share"
+ ],
+ "rows": [
+  [
+   0.14242460933957038
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4104,
+  "output_tokens": 341,
+  "total_tokens": 4445,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.922,
+  "compile": 0.035,
+  "validate": 0.055,
+  "cost": 0.003,
+  "execute": 0.007
+ },
+ "latency_s": 2.03,
+ "id": "S04",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(freight_value) / sum(price + freight_value) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:13:20"
+}

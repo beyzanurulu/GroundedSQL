@@ -1,0 +1,95 @@
+{
+ "agent": "groundedsql",
+ "question": "Ekim 2019'da electronics kategorisinde en çok satın alınan 5 marka hangisi?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "purchase_count"
+  ],
+  "dimensions": [
+   "brand"
+  ],
+  "filters": [
+   {
+    "dimension": "category",
+    "op": "=",
+    "values": [
+     "electronics"
+    ]
+   }
+  ],
+  "date_from": "2019-10-01",
+  "date_to": "2019-10-31",
+  "order_by": {
+   "field": "purchase_count",
+   "direction": "desc"
+  },
+  "limit": 5,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect dim_rees_product.brand as brand, count(*) filter (where f.event_type = 'purchase') as purchase_count\nfrom marts.fct_events f\njoin marts.dim_rees_product dim_rees_product on f.product_id = dim_rees_product.product_id\nwhere (dim_rees_product.category = 'electronics' and f.event_date >= date '2019-10-01' and f.event_date <= date '2019-10-31')\ngroup by all\n)\nselect * from m0\norder by purchase_count desc nulls last\nlimit 5",
+ "warnings": [
+  "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz.",
+  "'unknown' bir marka/kategori değil, eksik kayıt demektir; sıralamada ayrıca belirt."
+ ],
+ "columns": [
+  "brand",
+  "purchase_count"
+ ],
+ "rows": [
+  [
+   "samsung",
+   159979
+  ],
+  [
+   "apple",
+   141412
+  ],
+  [
+   "xiaomi",
+   44788
+  ],
+  [
+   "huawei",
+   23218
+  ],
+  [
+   "oppo",
+   10900
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4108,
+  "output_tokens": 524,
+  "total_tokens": 4632,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.745,
+  "compile": 0.033,
+  "validate": 0.036,
+  "cost": 0.013,
+  "execute": 0.468
+ },
+ "latency_s": 2.3,
+ "id": "M09",
+ "category": "cok_tablolu",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select p.brand, count(*) as n from marts.fct_events e join marts.dim_rees_product p using (product_id) where e.event_type = 'purchase' and p.category = 'electronics' and p.brand <> 'unknown' group by 1 order by n desc limit 5",
+  "match": "topk",
+  "k": 5,
+  "n_dims": 1
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:05:37"
+}

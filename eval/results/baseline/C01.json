@@ -1,0 +1,50 @@
+{
+ "agent": "baseline",
+ "question": "En iyi satıcı kim?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "seller_id",
+  "seller_city",
+  "seller_state",
+  "total_sales_brl",
+  "total_items_sold",
+  "distinct_orders"
+ ],
+ "rows": [
+  [
+   "4869f7a5dfa277a7dca6462dcf3b52b2",
+   "guariba",
+   "SP",
+   "226987.93",
+   1148,
+   1124
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    s.seller_id,\n    s.seller_city,\n    s.seller_state,\n    SUM(oi.price)          AS total_sales_brl,\n    COUNT(*)               AS total_items_sold,\n    COUNT(DISTINCT oi.order_id) AS distinct_orders\nFROM marts.fct_order_items AS oi\nJOIN marts.dim_seller AS s\n    ON oi.seller_id = s.seller_id\nWHERE oi.is_delivered = TRUE\nGROUP BY s.seller_id, s.seller_city, s.seller_state\nORDER BY total_sales_brl DESC\nLIMIT 1",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 802,
+  "output_tokens": 382,
+  "total_tokens": 1184,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.408,
+  "execute": 0.065
+ },
+ "latency_s": 1.51,
+ "id": "C01",
+ "category": "belirsiz",
+ "lang": "tr",
+ "expected": {
+  "behavior": "clarify"
+ },
+ "correct": false,
+ "why": "durum: answered",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:07:52"
+}

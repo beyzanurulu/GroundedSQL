@@ -1,0 +1,46 @@
+{
+ "agent": "groundedsql",
+ "question": "2017'de kâr marjı en yüksek kategori hangisi?",
+ "status": "rejected:undefined_metric",
+ "answer": "Kâr marjı tanımlı bir metrik değil. Bunun yerine GMV (gmv), Ortalama sipariş tutarı (average_order_value) veya satış adedi (items_sold) gibi metrikleri kullanabilirsiniz.",
+ "plan": {
+  "action": "reject",
+  "metrics": [],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": "undefined_metric",
+  "message": "Kâr marjı tanımlı bir metrik değil. Bunun yerine GMV (gmv), Ortalama sipariş tutarı (average_order_value) veya satış adedi (items_sold) gibi metrikleri kullanabilirsiniz."
+ },
+ "sql": null,
+ "warnings": [],
+ "columns": [],
+ "rows": [],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4101,
+  "output_tokens": 410,
+  "total_tokens": 4511,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.935,
+  "respond": 0.0
+ },
+ "latency_s": 1.94,
+ "id": "U01",
+ "category": "tanimsiz_metrik",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:undefined_metric"
+ },
+ "correct": true,
+ "why": "durum: rejected:undefined_metric",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:08:03"
+}

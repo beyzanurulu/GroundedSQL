@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "How many unique customers placed an order in 2017?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "active_customer_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2017-01-01",
+  "date_to": "2017-12-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect count(distinct f.customer_unique_id) as active_customer_count\nfrom marts.fct_orders f\nwhere (f.order_status not in ('canceled', 'unavailable')) and (f.order_date >= date '2017-01-01' and f.order_date <= date '2017-12-31')\n)\nselect * from m0",
+ "warnings": [
+  "2016 ve 2018 kısmi yıllar: 2016 sadece Eylül-Aralık (çoğu Ekim), 2018 Ağustos sonunda bitiyor. Yıllık karşılaştırmada aynı ayları kıyasla (ör. 2017-01..08 ile 2018-01..08). 2018-Q3 sadece Temmuz-Ağustos."
+ ],
+ "columns": [
+  "active_customer_count"
+ ],
+ "rows": [
+  [
+   43034
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4098,
+  "output_tokens": 359,
+  "total_tokens": 4457,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.424,
+  "compile": 0.084,
+  "validate": 0.061,
+  "cost": 0.003,
+  "execute": 0.029
+ },
+ "latency_s": 1.61,
+ "id": "S11",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(distinct customer_unique_id) from marts.fct_orders where order_status not in ('canceled', 'unavailable') and order_date between '2017-01-01' and '2017-12-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:18:54"
+}

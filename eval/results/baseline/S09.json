@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Toplam kaç sipariş iptal edildi ya da stok olmadığı için gerçekleşmedi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "cancelled_or_stockout_orders"
+ ],
+ "rows": [
+  [
+   1234
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT \n    COUNT(DISTINCT order_id) AS cancelled_or_stockout_orders\nFROM \n    marts.fct_orders\nWHERE \n    is_canceled = TRUE\n    OR LOWER(order_status) LIKE '%canceled%'\n    OR LOWER(order_status) LIKE '%stock%'\n    OR LOWER(order_status) LIKE '%unavailable%'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 812,
+  "output_tokens": 459,
+  "total_tokens": 1271,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.813,
+  "execute": 0.017
+ },
+ "latency_s": 1.87,
+ "id": "S09",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_orders where order_status in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:17:51"
+}

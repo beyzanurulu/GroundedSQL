@@ -1,0 +1,60 @@
+{
+ "agent": "groundedsql",
+ "question": "Toplam kaç sipariş iptal edildi ya da stok olmadığı için gerçekleşmedi?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "canceled_order_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect count(*) as canceled_order_count\nfrom marts.fct_orders f\nwhere (f.order_status in ('canceled', 'unavailable'))\n)\nselect * from m0",
+ "warnings": [],
+ "columns": [
+  "canceled_order_count"
+ ],
+ "rows": [
+  [
+   1234
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4102,
+  "output_tokens": 235,
+  "total_tokens": 4337,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.307,
+  "compile": 0.037,
+  "validate": 0.037,
+  "cost": 0.003,
+  "execute": 0.006
+ },
+ "latency_s": 1.39,
+ "id": "S09",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_orders where order_status in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:17:14"
+}

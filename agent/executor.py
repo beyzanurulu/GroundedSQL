@@ -69,8 +69,16 @@ class ExecutionError(Exception):
     pass
 
 
-def estimate_cost(sql: str) -> int:
-    """EXPLAIN planındaki en büyük tahmini satır sayısı. Sorgu bağlanamıyorsa hata verir."""
+def estimate_cost(sql: str, strict: bool = True) -> int:
+    """EXPLAIN planındaki en büyük tahmini satır sayısı. Sorgu bağlanamıyorsa hata verir.
+
+    strict=True (LLM'in yazdığı SQL): bütün operatörlerin tahminine bakar; çoktan çoğa
+    join patlamalarını da yakalar.
+    strict=False (derleyicinin SQL'i): sadece cross product / nested loop join'lerin çarpım
+    tahminine bakar. DuckDB gruplanmış CTE'lerin çıktısını ham satır sayısıyla tahmin ediyor;
+    çok metrikli sorgularda join tahmini milyarlara çıkıp (gerçekte 5 satır) güvenli sorguyu
+    engelliyordu. Derlenmiş SQL'de join'ler boyut anahtarları üzerinden; çoğalma testlerle kontrol ediliyor.
+    """
     cur = connection().cursor()
     try:
         rows = cur.execute("explain (format json) " + sql).fetchall()
@@ -80,11 +88,12 @@ def estimate_cost(sql: str) -> int:
         cur.close()
     plan = json.loads("".join(str(r[-1]) for r in rows))
     worst = 0
+    worst_product = 0
 
     def walk(node: dict) -> int:
         # Düğümün tahmini çıktısı. DuckDB cross product / nested loop join'de tahmin
         # vermiyor; o durumda çocukların çarpımını alıyoruz (en kötü durum).
-        nonlocal worst
+        nonlocal worst, worst_product
         children = [walk(c) for c in node.get("children", [])]
         raw = str(node.get("extra_info", {}).get("Estimated Cardinality", "")).lstrip("~")
         if raw.isdigit():
@@ -93,6 +102,7 @@ def estimate_cost(sql: str) -> int:
             est = 1
             for c in children:
                 est *= max(c, 1)
+            worst_product = max(worst_product, est)
         else:
             est = max(children, default=0)
         worst = max(worst, est)
@@ -100,11 +110,11 @@ def estimate_cost(sql: str) -> int:
 
     for root in plan if isinstance(plan, list) else [plan]:
         walk(root)
-    return worst
+    return worst if strict else worst_product
 
 
-def run_query(sql: str, max_rows: int = MAX_ROWS, timeout_s: int = TIMEOUT_S) -> QueryResult:
-    estimated = estimate_cost(sql)
+def run_query(sql: str, max_rows: int = MAX_ROWS, timeout_s: int = TIMEOUT_S, strict_cost: bool = True) -> QueryResult:
+    estimated = estimate_cost(sql, strict=strict_cost)
     if estimated > MAX_ESTIMATED_ROWS:
         raise ExecutionError(f"Sorgu çok pahalı görünüyor (tahmini {estimated:,} satır); çalıştırılmadı.")
 

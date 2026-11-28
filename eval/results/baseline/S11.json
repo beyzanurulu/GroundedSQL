@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "How many unique customers placed an order in 2017?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "unique_customers_2017"
+ ],
+ "rows": [
+  [
+   43803
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT COUNT(DISTINCT o.customer_key) AS unique_customers_2017\nFROM marts.fct_orders AS o\nJOIN marts.dim_date AS d\n  ON o.order_date = d.date\nWHERE d.year = 2017",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 808,
+  "output_tokens": 197,
+  "total_tokens": 1005,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.281,
+  "execute": 0.036
+ },
+ "latency_s": 1.38,
+ "id": "S11",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(distinct customer_unique_id) from marts.fct_orders where order_status not in ('canceled', 'unavailable') and order_date between '2017-01-01' and '2017-12-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [43034.0]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:19:32"
+}

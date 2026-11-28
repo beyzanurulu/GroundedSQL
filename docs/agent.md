@@ -70,8 +70,12 @@ GroundedSQL'de LLM SQL yazmadığı için asıl risk baseline'da (LLM'in yazdı�
      okunamaz, ATTACH ve eklenti yükleme yapılamaz (`raw_rees.events` gibi parquet'e
      bakan view'lar da okunamaz).
    - Bellek 4 GB, geçici disk 2 GB; ayarlar kilitli (`SET` ile açılamaz).
-   - `EXPLAIN` ile maliyet tahmini: herhangi bir operatör 2 milyar satırı aşacaksa
-     çalıştırılmaz (cross join'ler).
+   - `EXPLAIN` ile maliyet tahmini: bir operatör 2 milyar satırı aşacaksa çalıştırılmaz.
+     LLM'in yazdığı SQL'de (baseline) DuckDB'nin bütün tahminlerine bakılır. Derleyicinin
+     SQL'inde sadece cross join / nested loop çarpımlarına bakılır: DuckDB gruplanmış
+     CTE'lerin join tahminini milyarlara çıkarıyor (gerçekte 5 satır) ve güvenli çok
+     metrikli sorguları engelliyordu; derlenmiş join'ler boyut anahtarları üzerinden ve
+     satır çoğaltmadıkları testlerle kontrol ediliyor.
    - 60 saniye zaman aşımı, aynı anda en fazla 2 sorgu.
 
 ## LLM
@@ -86,12 +90,24 @@ Groq, ücretsiz katman. İki rol:
 Planlayıcı yapılandırılmış çıktı (`json_schema`) kullanıyor; `function_calling`
 yöntemi aynı soruda hem 7 kat yavaş hem yanlış boyutu seçti.
 
-Ücretsiz katmanda `gpt-oss-120b` için dakikada 8.000, günde 200.000 token sınırı var.
-GroundedSQL planlaması katalog yüzünden soru başına ~6-7 bin token (baseline ~2 bin);
-yani günde ~30 GroundedSQL sorusu. 7. haftadaki ~100 soruluk değerlendirme için
-katalog küçültülmeli, sonuçlar önbelleğe alınmalı ya da koşu günlere bölünmeli.
-Tek soruda uçtan uca 3-4 saniye; sorular art arda gelince Groq istekleri bekletiyor.
-Anlatımı ayrı modele vermenin sebebi bu: limitler model başına.
+Ücretsiz katmanda `gpt-oss-120b` için dakikada 8.000, günde 200.000 token sınırı var
+(limitler model başına; anlatımı ayrı modele vermenin sebebi bu). Groq bu modelde prompt
+önbelleği raporlamıyor, yani tek yol prompt'u küçültmek. Planlayıcının prompt'u bu yüzden
+sıkıştırıldı:
+
+| | Önce | Sonra |
+|---|---:|---:|
+| Kurallar + katalog (karakter) | 16.869 | 11.553 |
+| Planlama çağrısı, soru başına token (ölçülen) | 5.900-6.100 | 4.400-4.650 |
+
+Katalogda neler kısaldı: metrik uyarılarından sadece başka bir metriğe yönlendirenler
+kaldı (diğerleri derleyiciden açıklama adımına gidiyor); tekrar eden boyut listeleri
+bir kez tanımlanıp adla anılıyor (`D1 = product_category, seller_state, ...`);
+açıklamalar ilk cümleyle sınırlı. Kural sayısı değişmedi.
+
+Tek soruda uçtan uca 2-4 saniye; sorular art arda gelince Groq istekleri bekletiyor.
+Planlayıcının düşünme seviyesi `.env`'de `GROQ_REASONING_EFFORT` (low / medium / high)
+ile ayarlanabilir; varsayılan model ayarı.
 
 ## Baseline
 

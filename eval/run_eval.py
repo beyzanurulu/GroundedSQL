@@ -1,0 +1,174 @@
+"""Değerlendirme koşucusu: GroundedSQL ve düz text-to-SQL'i aynı sorularla ölçer.
+
+    python -m eval.run_eval                       # iki ajan, kalan sorular
+    python -m eval.run_eval --agent groundedsql --ids S01 S02
+    python -m eval.run_eval --rescore             # LLM çağırmadan puanları yeniden hesapla
+    python -m eval.run_eval --report              # eval/report.md
+
+Groq ücretsiz katmanı için:
+- Önbellek: her (ajan, soru) sonucu eval/results/<ajan>/<id>.json'a yazılır. Soru, model
+  ve prompt/katalog/metrics.yml değişmediyse tekrar sorulmaz; koşu kaldığı yerden sürer.
+- Günlük bütçe: eval/results/usage.jsonl'deki bugünkü planlayıcı token'ları + tahmin
+  bütçeyi aşacaksa koşu durur (varsayılan 180 bin; Groq sınırı 200 bin/gün).
+  Groq "tokens per day" hatası dönerse sonuç kaydedilmez, koşu durur; ertesi gün devam edilir.
+- Hız: dakikada ~7 bin token'ı aşmamak için sorular arasında beklenir.
+- Açıklama adımı iki ajanda da kapalı (explain=False): puan sonuç tablosuna ve duruma
+  bakıyor; anlatıcı modelin bütçesi harcanmıyor, gecikme iki ajanda aynı koşulda ölçülüyor.
+"""
+import argparse
+import hashlib
+import inspect
+import json
+import sys
+import time
+from datetime import date, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.stdout.reconfigure(encoding="utf-8")
+
+from eval.scoring import score  # noqa: E402
+
+QUESTIONS = ROOT / "eval" / "questions.jsonl"
+RESULTS = ROOT / "eval" / "results"
+USAGE_LOG = RESULTS / "usage.jsonl"
+AGENTS = ("groundedsql", "baseline")
+EST_TOKENS = {"groundedsql": 5000, "baseline": 2500}  # bütçe kontrolü için tek soru tahmini
+TOKENS_PER_MIN = 7000
+
+
+def load_questions() -> list[dict]:
+    return [json.loads(l) for l in QUESTIONS.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def agent_fn(name: str):
+    if name == "groundedsql":
+        from agent import graph
+        return graph.ask
+    from agent import baseline
+    return baseline.ask
+
+
+def config_hash(name: str) -> str:
+    """Sonucu etkileyen her şeyin özeti; değişirse önbellek geçersiz."""
+    from agent import llm
+    h = hashlib.sha256(llm.model_name("planner").encode())
+    if name == "groundedsql":
+        from agent import catalog, compiler, graph
+        parts = [graph.UNDERSTAND_PROMPT, inspect.getsource(catalog), inspect.getsource(compiler),
+                 (ROOT / "metrics" / "metrics.yml").read_text(encoding="utf-8")]
+    else:
+        from agent import baseline
+        parts = [baseline.SQL_PROMPT, inspect.getsource(baseline.schema_text)]
+    for p in parts:
+        h.update(p.encode())
+    return h.hexdigest()[:16]
+
+
+def tokens_used_today() -> int:
+    if not USAGE_LOG.exists():
+        return 0
+    today = date.today().isoformat()
+    return sum(json.loads(l)["planner_tokens"] for l in USAGE_LOG.read_text(encoding="utf-8").splitlines()
+               if l.strip() and json.loads(l)["date"] == today)
+
+
+def log_usage(agent: str, qid: str, tokens: int) -> None:
+    USAGE_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with USAGE_LOG.open("a", encoding="utf-8") as f:
+        f.write(json.dumps({"date": date.today().isoformat(), "agent": agent, "id": qid, "planner_tokens": tokens}) + "\n")
+
+
+_expected_cache: dict[str, list] = {}
+
+
+def expected_rows(q: dict) -> list | None:
+    if q["expected"]["behavior"] != "answer":
+        return None
+    if q["id"] not in _expected_cache:
+        from agent.executor import run_query
+        _expected_cache[q["id"]] = [list(r) for r in run_query(q["expected"]["sql"], max_rows=2000).rows]
+    return _expected_cache[q["id"]]
+
+
+def result_path(agent: str, qid: str) -> Path:
+    return RESULTS / agent / f"{qid}.json"
+
+
+def is_daily_limit(out: dict) -> bool:
+    msg = json.dumps(out.get("error") or {}, ensure_ascii=False).lower()
+    return "tokens per day" in msg or "(tpd)" in msg
+
+
+def run(agents: list[str], ids: list[str] | None, budget: int, rerun: bool) -> None:
+    questions = [q for q in load_questions() if not ids or q["id"] in ids]
+    hashes = {a: config_hash(a) for a in agents}
+    for q in questions:
+        for a in agents:
+            path = result_path(a, q["id"])
+            if path.exists() and not rerun:
+                cached = json.loads(path.read_text(encoding="utf-8"))
+                if cached.get("config_hash") == hashes[a] and cached.get("question") == q["question"]:
+                    continue
+            used = tokens_used_today()
+            if used + EST_TOKENS[a] > budget:
+                print(f"Günlük bütçe doldu ({used:,} / {budget:,} token). Yarın aynı komutla devam et.")
+                return
+            started = time.perf_counter()
+            out = agent_fn(a)(q["question"], explain=False)
+            tokens = int(out.get("usage", {}).get("total_tokens", 0))
+            log_usage(a, q["id"], tokens)
+            if is_daily_limit(out):
+                print(f"Groq günlük limiti doldu ({a} {q['id']}). Sonuç kaydedilmedi; yarın devam et.")
+                return
+            ok, why = score(q["expected"], out, expected_rows(q))
+            record = {**out, "id": q["id"], "category": q["category"], "lang": q["lang"],
+                      "expected": q["expected"], "correct": ok, "why": why, "config_hash": hashes[a],
+                      "run_at": datetime.now().isoformat(timespec="seconds")}
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(record, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+            print(f"{q['id']:<4} {a:<11} {'✓' if ok else '✗'} {out['status']:<28} {out['latency_s']:>5}s "
+                  f"{tokens:>5} tok  {why[:70]}")
+            # dakikalık limit: bu çağrının token'ı kadar bekle
+            wait = tokens / TOKENS_PER_MIN * 60 - (time.perf_counter() - started)
+            if wait > 0:
+                time.sleep(wait)
+
+
+def rescore() -> None:
+    qs = {q["id"]: q for q in load_questions()}
+    for a in AGENTS:
+        for path in sorted((RESULTS / a).glob("*.json")):
+            rec = json.loads(path.read_text(encoding="utf-8"))
+            q = qs.get(rec["id"])
+            if not q:
+                continue
+            ok, why = score(q["expected"], rec, expected_rows(q))
+            rec.update(correct=ok, why=why, expected=q["expected"], category=q["category"], lang=q["lang"])
+            path.write_text(json.dumps(rec, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    print("Puanlar yeniden hesaplandı.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--agent", choices=[*AGENTS, "both"], default="both")
+    parser.add_argument("--ids", nargs="*")
+    parser.add_argument("--budget", type=int, default=180_000, help="günlük planlayıcı token bütçesi")
+    parser.add_argument("--rerun", action="store_true", help="önbelleği yok say")
+    parser.add_argument("--rescore", action="store_true")
+    parser.add_argument("--report", action="store_true")
+    args = parser.parse_args()
+
+    if args.rescore:
+        rescore()
+    elif args.report:
+        from eval.report import write_report
+        print(write_report())
+    else:
+        agents = list(AGENTS) if args.agent == "both" else [args.agent]
+        run(agents, args.ids, args.budget, args.rerun)
+
+
+if __name__ == "__main__":
+    main()

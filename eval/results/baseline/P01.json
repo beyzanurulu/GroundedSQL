@@ -1,0 +1,40 @@
+{
+ "agent": "baseline",
+ "question": "2019 yılında Olist'te kaç sipariş verildi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "orders_2019"
+ ],
+ "rows": [
+  [
+   0
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT COUNT(*) AS orders_2019\nFROM marts.fct_orders\nWHERE EXTRACT(year FROM order_date) = 2019",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 809,
+  "output_tokens": 173,
+  "total_tokens": 982,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.107,
+  "execute": 0.004
+ },
+ "latency_s": 1.15,
+ "id": "P01",
+ "category": "donem_disi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:out_of_period"
+ },
+ "correct": false,
+ "why": "ret yerine sayı verdi",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:10:21"
+}

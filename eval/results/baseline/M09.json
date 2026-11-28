@@ -1,0 +1,62 @@
+{
+ "agent": "baseline",
+ "question": "Ekim 2019'da electronics kategorisinde en çok satın alınan 5 marka hangisi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "brand",
+  "purchase_count"
+ ],
+ "rows": [
+  [
+   "samsung",
+   159979
+  ],
+  [
+   "apple",
+   141412
+  ],
+  [
+   "xiaomi",
+   44788
+  ],
+  [
+   "huawei",
+   23218
+  ],
+  [
+   "oppo",
+   10900
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    p.brand,\n    COUNT(*) AS purchase_count\nFROM marts.fct_events AS e\nJOIN marts.dim_rees_product AS p\n    ON e.product_id = p.product_id\nWHERE e.event_type = 'purchase'\n  AND e.event_date BETWEEN DATE '2019-10-01' AND DATE '2019-10-31'\n  AND p.category = 'electronics'\nGROUP BY p.brand\nORDER BY purchase_count DESC\nLIMIT 5",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 818,
+  "output_tokens": 518,
+  "total_tokens": 1336,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.802,
+  "execute": 0.071
+ },
+ "latency_s": 2.91,
+ "id": "M09",
+ "category": "cok_tablolu",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select p.brand, count(*) as n from marts.fct_events e join marts.dim_rees_product p using (product_id) where e.event_type = 'purchase' and p.category = 'electronics' and p.brand <> 'unknown' group by 1 order by n desc limit 5",
+  "match": "topk",
+  "k": 5,
+  "n_dims": 1
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:06:17"
+}

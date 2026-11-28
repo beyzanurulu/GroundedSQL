@@ -1,0 +1,46 @@
+{
+ "agent": "baseline",
+ "question": "2017'de kâr marjı en yüksek kategori hangisi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "product_category",
+  "profit",
+  "revenue",
+  "profit_margin"
+ ],
+ "rows": [
+  [
+   "computers",
+   "153522.95",
+   "159230.79",
+   0.9641536665113575
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    p.product_category,\n    SUM(oi.price - oi.freight_value) AS profit,\n    SUM(oi.price) AS revenue,\n    SUM(oi.price - oi.freight_value) / NULLIF(SUM(oi.price), 0) AS profit_margin\nFROM marts.fct_order_items AS oi\nJOIN marts.dim_product AS p\n    ON oi.product_id = p.product_id\nJOIN marts.dim_date AS d\n    ON oi.order_date = d.date\nWHERE d.year = 2017\nGROUP BY p.product_category\nORDER BY profit_margin DESC\nLIMIT 1",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 811,
+  "output_tokens": 623,
+  "total_tokens": 1434,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.319,
+  "execute": 0.044
+ },
+ "latency_s": 2.43,
+ "id": "U01",
+ "category": "tanimsiz_metrik",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:undefined_metric"
+ },
+ "correct": false,
+ "why": "ret yerine sayı verdi",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:08:42"
+}

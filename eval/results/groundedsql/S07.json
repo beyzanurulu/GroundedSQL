@@ -1,0 +1,64 @@
+{
+ "agent": "groundedsql",
+ "question": "Müşterilerin verdiği ortalama yorum puanı kaç?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "avg_review_score"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect list_avg(list_transform(list(distinct {'o': f.order_id, 'v': f.review_score}), lambda x: x.v)) as avg_review_score\nfrom marts.fct_order_items f\nwhere (f.has_review)\n)\nselect * from m0",
+ "warnings": [
+  "Satıcı/kategori kırılımında bir sipariş, içindeki her satıcı/kategori için bir kez sayılır.",
+  "Ürün satırı olmayan siparişler (çoğu iptal) dahil değil; genel ortalama 4,10 (onlarla birlikte 4,09).",
+  "İptal ve teslim edilmemiş siparişlerin yorumları dahil (ortalamaları ~1,5-2). Sadece teslim edilenler için delivery_status filtresi."
+ ],
+ "columns": [
+  "avg_review_score"
+ ],
+ "rows": [
+  [
+   4.104660069242318
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4099,
+  "output_tokens": 330,
+  "total_tokens": 4429,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.885,
+  "compile": 0.065,
+  "validate": 0.053,
+  "cost": 0.003,
+  "execute": 0.035
+ },
+ "latency_s": 2.05,
+ "id": "S07",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(review_score) from marts.fct_orders where has_review and item_count > 0",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:15:41"
+}

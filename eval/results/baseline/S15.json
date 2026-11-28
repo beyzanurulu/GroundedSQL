@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "REES46 mağazasında Ekim 2019'daki toplam satış tutarı ne kadar?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "total_sales_oct_2019_brl"
+ ],
+ "rows": [
+  [
+   229933212.63
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    ROUND(SUM(price), 2) AS total_sales_oct_2019_brl\nFROM\n    marts.fct_events\nWHERE\n    event_type = 'purchase'\n    AND event_date >= DATE '2019-10-01'\n    AND event_date < DATE '2019-11-01'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 816,
+  "output_tokens": 253,
+  "total_tokens": 1069,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.502,
+  "execute": 0.04
+ },
+ "latency_s": 1.6,
+ "id": "S15",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_events where event_type = 'purchase'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:22:48"
+}

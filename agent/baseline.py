@@ -50,13 +50,17 @@ def schema_text() -> str:
     return "\n".join(f"- {t}({', '.join(cols)})" for t, cols in tables.items())
 
 
+class _Done(Exception):
+    """explain=False iken açıklama adımını atlamak için."""
+
+
 def extract_sql(text: str) -> str:
     # ```sql, ```duckdb, ```sqlite ... ya da etiketsiz; kapanmamış blok da kabul.
     m = re.search(r"```[\w-]*[ \t]*\n?(.*?)(?:```|\Z)", text, re.S)
     return (m.group(1) if m else text).strip().rstrip(";")
 
 
-def ask(question: str) -> dict:
+def ask(question: str, explain: bool = True) -> dict:
     started = time.perf_counter()
     usage: dict = {}
     timings: dict = {}
@@ -79,6 +83,9 @@ def ask(question: str) -> dict:
             r = run_query(sql)
             out.update(columns=r.columns, rows=[list(x) for x in r.rows])
             timings["execute"] = round(time.perf_counter() - t, 3)
+            if not explain:
+                out.update(status="answered", answer="")
+                raise _Done
             t = time.perf_counter()
             payload = {"soru": question, "sql": sql,
                        "dönem": "SQL'deki tarih koşullarından oku; tarih koşulu yoksa tüm veri dönemi",
@@ -88,6 +95,8 @@ def ask(question: str) -> dict:
             add_usage(usage, exp)
             timings["explain"] = round(time.perf_counter() - t, 3)
             out.update(status="answered", answer=exp.content.strip())
+    except _Done:
+        pass
     except ExecutionError as e:
         out.update(status="error:execution_error", answer="", error={"code": "execution_error", "message": str(e)})
     except Exception as e:  # LLM ya da beklenmedik hata: toplu çalıştırma durmasın

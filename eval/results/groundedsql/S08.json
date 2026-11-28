@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "What share of Olist orders were canceled or unavailable?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "cancellation_rate"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect avg(case when f.order_status in ('canceled', 'unavailable') then 1.0 else 0 end) as cancellation_rate\nfrom marts.fct_orders f\n)\nselect * from m0",
+ "warnings": [
+  "2018-09 ve 2018-10'daki 20 siparişin çoğu iptal; bu aylar oranı yanıltır."
+ ],
+ "columns": [
+  "cancellation_rate"
+ ],
+ "rows": [
+  [
+   0.012409368369183738
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4097,
+  "output_tokens": 366,
+  "total_tokens": 4463,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.308,
+  "compile": 0.033,
+  "validate": 0.033,
+  "cost": 0.002,
+  "execute": 0.006
+ },
+ "latency_s": 1.39,
+ "id": "S08",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(case when order_status in ('canceled', 'unavailable') then 1.0 else 0 end) from marts.fct_orders",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:16:26"
+}

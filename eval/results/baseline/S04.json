@@ -1,0 +1,47 @@
+{
+ "agent": "baseline",
+ "question": "Müşterinin ödediği tutarın ne kadarı kargo ücreti?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "total_freight",
+  "total_payment",
+  "freight_percentage"
+ ],
+ "rows": [
+  [
+   "2241259.09",
+   "15865616.52",
+   14.126517473649363
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT \n    SUM(o.freight_amount)                                   AS total_freight,\n    SUM(o.payment_amount)                                   AS total_payment,\n    (SUM(o.freight_amount) / NULLIF(SUM(o.payment_amount), 0)) * 100 AS freight_percentage\nFROM marts.fct_orders AS o\nWHERE o.is_canceled = FALSE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 814,
+  "output_tokens": 320,
+  "total_tokens": 1134,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.654,
+  "execute": 0.014
+ },
+ "latency_s": 1.73,
+ "id": "S04",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(freight_value) / sum(price + freight_value) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [0.14242460933957038]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:13:58"
+}

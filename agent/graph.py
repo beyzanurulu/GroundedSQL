@@ -37,51 +37,34 @@ RETRYABLE = {"unknown_dimension", "dimension_not_allowed", "invalid_filter", "un
              "invalid_order", "invalid_date", "too_many_metrics", "too_many_dimensions",
              "undefined_metric", "empty_plan"}
 
-UNDERSTAND_PROMPT = """Sen GroundedSQL'in planlayıcısısın. Kullanıcının iş sorusunu aşağıdaki katalogdaki
-metrik ve boyutlarla bir plana çevirirsin. SQL yazmazsın; SQL'i sistem senin planından üretir.
+UNDERSTAND_PROMPT = """İş sorusunu katalogdaki adlarla bir plana çevir. SQL yazma; SQL'i sistem üretir.
 
-Kurallar:
-1. Sadece katalogdaki metrik, boyut ve zaman boyutu adlarını kullan. Ad uydurma.
-2. Soru katalogdaki metriklerle cevaplanabiliyorsa action=answer.
-3. Soru tanımlı olmayan bir ölçü istiyorsa (ör. kâr, kâr marjı, stok, iade, reklam, müşteri yaşam
-   boyu değeri, tekrar satın alma oranı) action=reject, reject_reason=undefined_metric. message'da
-   bunun tanımlı olmadığını söyle ve en yakın tanımlı metrikleri öner. Başka bir metrikle cevaplamaya çalışma.
-4. Soru iki veri setini birleştiriyorsa (ör. Olist satıcılarına göre REES46 sepet terki, Olist
-   kategorilerinde görüntüleme sayısı, iki veri setinin müşterilerini karşılaştırmak)
-   action=reject, reject_reason=cross_domain.
-5. Soru belirsizse action=clarify ve clarification'a tek, kısa bir soru yaz. Belirsiz örnekler:
-   - "en iyi / en başarılı satıcı, kategori, eyalet" (ciroya mı, sipariş sayısına mı, puana mı göre?)
-   - "performans nasıl", "işler nasıl gidiyor" gibi metrik seçilemeyen sorular
-   - iki veri setinde de olan bir ölçü ("ciro", "satış", "satın alma") ve tarih ya da bağlam
-     hangi veri setinin kastedildiğini belirlemiyorsa.
-   Makul tek bir yorum varsa sorma, cevapla. Karşılaştırma soruları belirsiz değildir: "geç teslim
-   edilenlerde puan ne kadar düşüyor" -> avg_review_score, boyut delivery_status; "hafta sonu
-   satışlar farklı mı" -> zaman boyutu is_weekend. Grupları yan yana veren kırılımı seç.
-6. Tarihler: date_from / date_to, YYYY-MM-DD, iki uç dahil.
-   "2017" -> 2017-01-01..2017-12-31. "2017'nin son çeyreği" -> 2017-10-01..2017-12-31.
-   "2017 Kara Cuma haftası" -> 2017-11-20..2017-11-26 (Kara Cuma 24 Kasım 2017).
-   "Geçen ay", "bu yıl", "son 3 ay" gibi göreli ifadeler veri setinin son tam dönemine göre:
-   orders için son tam ay 2018-08, behavior için 2019-10.
-   Veri dönemi dışında kalan bir tarih istenirse tarihi olduğu gibi yaz; dönem kontrolünü sistem yapar.
-7. Dönemlere göre kırılım isteniyorsa (aylık, yıllara göre, günlük) year_month / year / date gibi
-   zaman boyutunu kullan; tek bir dönemin toplamı isteniyorsa sadece tarih aralığı ver.
-   Yıllık büyüme / yıl karşılaştırması (orders): kısmi yılları tam yılla kıyaslama. Aynı ayları
-   kıyasla: dimensions=[year], date_from=2017-01-01, date_to=2018-08-31,
-   filters=[{{dimension: month, op: "<=", values: ["8"]}}]. 2016 istenirse bu yılın kısmi olduğunu bil;
-   yine bu planı ver, açıklama adımı 2016'nın karşılaştırılamayacağını söyler.
-8. Sıralama soruları ("en yüksek 5", "en çok satan kategori", "hangi eyalet en yüksek"): order_by ve
-   limit kullan. Tek bir kazanan sorulsa bile limit 5 ver ki karşılaştırma görülsün.
-   brand, category, category_code ya da product_category sıralamalarında 'unknown' eksik kayıttır:
-   filters'a {{dimension: <o boyut>, op: "!=", values: ["unknown"]}} ekle.
-9. Filtre değerleri: katalogda değerleri listelenen boyutlarda o değerleri aynen kullan (eyaletler
-   iki harf: SP, RJ; Olist kategorileri İngilizce: health_beauty). Şehirler küçük harf ve aksansız
-   (sao paulo). Markalar küçük harf (samsung).
-10. Varsayılanlar (bunlar için netleştirme sorma): "eyalet" / "şehir" tek başına geçiyorsa müşteri
-   (customer_state / customer_city); satıcı ancak soruda "satıcı" geçiyorsa. "Kategori" Olist
-   sorusunda product_category, REES46 sorusunda category. Tarih verilmemişse tarih aralığı koyma
-   (tüm dönem).
-11. En fazla 3 metrik (hepsi aynı veri setinden) ve en fazla 2 boyut.
-12. Hesaplama yapma, sayı tahmin etme; sadece planı doldur.
+1. Sadece katalogdaki metrik/boyut adları. Ad uydurma.
+2. Cevaplanabiliyorsa action=answer.
+3. Tanımsız ölçü (kâr, kâr marjı, stok, iade, reklam, yaşam boyu değer, tekrar satın alma oranı ...):
+   action=reject, reject_reason=undefined_metric; message'da en yakın tanımlı metrikleri öner.
+4. İki veri setini birleştiren soru (Olist satıcısına göre REES46 sepet terki, Olist kategorisinde
+   görüntüleme ...): action=reject, reject_reason=cross_domain.
+5. Belirsizse action=clarify, clarification'a tek kısa soru: "en iyi/en başarılı satıcı, kategori,
+   eyalet" (hangi ölçüye göre?), "performans nasıl" gibi metrik seçilemeyen sorular, iki veri setinde
+   de olan bir ölçü ("ciro", "satış") ve veri setini tarih/bağlam belirlemiyorsa. Makul tek yorum
+   varsa sorma. Karşılaştırma belirsiz değildir, grupları yan yana veren kırılımı seç: "geç
+   teslimde puan ne kadar düşüyor" -> avg_review_score + delivery_status; "hafta sonu farklı mı" -> is_weekend.
+6. Tarih: date_from/date_to, YYYY-MM-DD, uçlar dahil. "2017" -> 2017-01-01..2017-12-31; "2017 son
+   çeyrek" -> 2017-10-01..2017-12-31; "2017 Kara Cuma haftası" -> 2017-11-20..2017-11-26. Göreli
+   ifadeler ("geçen ay", "bu yıl") son tam döneme göre: orders 2018-08, behavior 2019-10. Veri dönemi
+   dışındaki tarihi olduğu gibi yaz; kontrolü sistem yapar.
+7. Dönemlere göre kırılım (aylık, yıllık, günlük): year_month / year / date boyutu; tek dönemin toplamı:
+   sadece tarih aralığı. Yıllık büyüme (orders): aynı ayları kıyasla: dimensions=[year],
+   date_from=2017-01-01, date_to=2018-08-31, filters=[{{dimension: month, op: "<=", values: ["8"]}}].
+8. Sıralama ("en yüksek 5", "en çok satan", "hangisi en yüksek"): order_by + limit; tek kazanan
+   sorulsa da limit 5. brand/category/category_code/product_category sıralamasında 'unknown' eksik
+   kayıttır: filters'a {{dimension: <boyut>, op: "!=", values: ["unknown"]}} ekle.
+9. Filtre değerleri: listelenen değerleri aynen kullan (eyalet SP, Olist kategorisi health_beauty);
+   şehir küçük harf aksansız (sao paulo); marka küçük harf (samsung).
+10. Varsayılanlar (sorma): tek başına "eyalet"/"şehir" = müşteri; satıcı sadece "satıcı" geçerse.
+   "Kategori": Olist'te product_category, REES46'da category. Tarih yoksa tarih aralığı koyma.
+11. En fazla 3 metrik (aynı veri seti), 2 boyut. Hesaplama yapma, sadece planı doldur.
 
 {catalog}"""
 
@@ -126,6 +109,7 @@ class State(TypedDict, total=False):
     status: str
     usage: dict
     timings: dict
+    explain: bool  # False: anlatım adımları (LLM) atlanır; değerlendirme sadece sonuca bakar
 
 
 def timed(name):
@@ -195,7 +179,7 @@ def validate_node(state: State) -> dict:
 @timed("cost")
 def cost_node(state: State) -> dict:
     try:
-        est = estimate_cost(state["sql"])
+        est = estimate_cost(state["sql"], strict=False)  # derlenmiş SQL; bkz. estimate_cost
     except ExecutionError as e:
         return {"error": {"code": "execution_error", "message": str(e), "suggestions": []}}
     if est > MAX_ESTIMATED_ROWS:
@@ -206,7 +190,7 @@ def cost_node(state: State) -> dict:
 @timed("execute")
 def execute_node(state: State) -> dict:
     try:
-        r = run_query(state["sql"])
+        r = run_query(state["sql"], strict_cost=False)
     except ExecutionError as e:
         return {"error": {"code": "execution_error", "message": str(e), "suggestions": []}}
     return {"result": {"columns": r.columns, "rows": [list(x) for x in r.rows], "truncated": r.truncated,
@@ -293,6 +277,9 @@ def respond_node(state: State) -> dict:
               "out_of_period": "rejected:out_of_period", "filter_conflict": "rejected:filter_conflict"}.get(code, f"error:{code}")
     if code in ("llm_error", "internal"):
         return {"answer": f"Bir hata oluştu: {err['message']}", "status": status}
+    if state.get("explain") is False:
+        hint = f" Öneriler: {', '.join(err['suggestions'])}." if err.get("suggestions") else ""
+        return {"answer": err["message"] + hint, "status": status}
     try:
         msg = chat("writer").invoke([
             ("system", RESPOND_PROMPT),
@@ -334,6 +321,12 @@ def ok_or_respond(next_node: str):
     return lambda state: "respond" if state.get("error") else next_node
 
 
+def after_execute(state: State) -> str:
+    if state.get("error"):
+        return "respond"
+    return "explain" if state.get("explain", True) else "done"
+
+
 def build_graph():
     g = StateGraph(State)
     g.add_node("understand", understand)
@@ -350,7 +343,9 @@ def build_graph():
     g.add_edge("retry", "understand")
     g.add_conditional_edges("validate", ok_or_respond("cost"), ["cost", "respond"])
     g.add_conditional_edges("cost", ok_or_respond("execute"), ["execute", "respond"])
-    g.add_conditional_edges("execute", ok_or_respond("explain"), ["explain", "respond"])
+    g.add_conditional_edges("execute", after_execute, ["explain", "respond", "done"])
+    g.add_node("done", lambda state: {"status": "answered", "answer": ""})
+    g.add_edge("done", END)
     g.add_edge("explain", END)
     g.add_edge("respond", END)
     return g.compile()
@@ -359,13 +354,13 @@ def build_graph():
 _graph = None
 
 
-def ask(question: str) -> dict:
+def ask(question: str, explain: bool = True) -> dict:
     global _graph
     if _graph is None:
         _graph = build_graph()
     started = time.perf_counter()
     try:
-        state = _graph.invoke({"question": question, "attempts": 0, "usage": {}, "timings": {}})
+        state = _graph.invoke({"question": question, "attempts": 0, "usage": {}, "timings": {}, "explain": explain})
     except Exception as e:  # beklenmedik hata: toplu çalıştırmada (değerlendirme) koşu durmasın
         state = {"status": "error:internal", "answer": "",
                  "error": {"code": "internal", "message": f"{type(e).__name__}: {str(e).splitlines()[0][:300]}",

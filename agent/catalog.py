@@ -1,5 +1,6 @@
 """metrics.yml'yi LLM'e verilecek katalog metnine çevirir; boyut değerlerini doğrular."""
 import difflib
+import re
 from functools import lru_cache
 
 from agent.compiler import dimension_column, load_spec
@@ -59,32 +60,57 @@ def normalize_filters(spec: dict, filters):
     return fixed, problems
 
 
-def catalog_text(spec: dict) -> str:
-    out = ["## Veri setleri (domain)"]
-    for name, d in spec["domains"].items():
-        out.append(
-            f"- {name}: {' '.join(d['description'].split())} Veri dönemi {d['data_start']} .. {d['data_end']}, "
-            f"sürekli veri {d['reliable_start']} .. {d['reliable_end']}."
-        )
-        for c in d.get("caveats", []):
-            out.append(f"  - uyarı: {c}")
-    out.append("Bu iki veri seti birbirine bağlı değil: ortak müşteri, ürün ya da dönem yok.")
+def first_sentence(text: str, limit: int = 110) -> str:
+    text = " ".join(text.split())
+    # Cümle sonu: nokta + boşluk + büyük harf; "ör. sao paulo" gibi kısaltmalarda kesme.
+    m = re.search(r"(?<!ör)\. (?=[A-ZÇĞİÖŞÜ])", text)
+    text = text[: m.start() + 1] if m and m.start() < limit else text
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
-    out.append("\n## Metrikler")
+
+def catalog_text(spec: dict) -> str:
+    """Planlayıcı için sıkıştırılmış katalog.
+
+    Groq ücretsiz katmanında token/dakika ve token/gün sınırlı; katalog soru başına
+    harcanan token'ın çoğu. Bu yüzden:
+    - metrik uyarılarından sadece başka bir metriğe yönlendirenler (planı değiştirenler)
+      var; diğerleri derleyiciden açıklama adımına gidiyor,
+    - tekrar eden boyut listeleri bir kez tanımlanıp adla anılıyor,
+    - açıklamalar ilk cümleyle sınırlı.
+    """
+    metric_names = {m["name"] for m in spec["metrics"]}
+    out = ["## Veri setleri"]
+    for name, d in spec["domains"].items():
+        out.append(f"- {name}: {first_sentence(d['description'], 140)} Veri {d['data_start']}..{d['data_end']}, "
+                   f"sürekli {d['reliable_start']}..{d['reliable_end']}.")
+        for c in d.get("caveats", []):
+            out.append(f"  ! {c}")
+    out.append("İki veri seti birbirine bağlı değil (ortak müşteri, ürün, dönem yok).")
+
+    # Tekrar eden boyut listeleri: D1, D2 ...
+    groups: dict[tuple, str] = {}
     for m in spec["metrics"]:
-        out.append(f"- {m['name']} [{m['domain']}] {m['label']}: {' '.join(m['description'].split())}")
-        out.append(f"  eş anlamlılar: {', '.join(m['synonyms'])}")
-        out.append(f"  boyutlar: {', '.join(m['dimensions']) or '(sadece zaman boyutları)'}")
-        for c in m.get("caveats", []):
-            out.append(f"  uyarı: {c}")
+        key = tuple(m["dimensions"])
+        if len(key) >= 3 and key not in groups and sum(tuple(x["dimensions"]) == key for x in spec["metrics"]) > 1:
+            groups[key] = f"D{len(groups) + 1}"
+    out.append("\n## Boyut grupları")
+    for key, g in groups.items():
+        out.append(f"{g} = {', '.join(key)}")
+
+    out.append("\n## Metrikler (ad [domain] etiket: anlam | eş anlamlılar | boyutlar)")
+    for m in spec["metrics"]:
+        dims = groups.get(tuple(m["dimensions"])) or ", ".join(m["dimensions"]) or "-"
+        line = (f"- {m['name']} [{m['domain']}] {m['label']}: {first_sentence(m['description'])} "
+                f"| {', '.join(m['synonyms'][:6])} | {dims}")
+        hints = [c for c in m.get("caveats", []) if any(n in c for n in metric_names - {m["name"]})]
+        out.append(line + "".join(f" (! {h})" for h in hints))
 
     out.append("\n## Boyutlar")
     for name, d in spec["dimensions"].items():
-        line = f"- {name} [{d['domain']}]: {' '.join(d['description'].split())}"
+        line = f"- {name} [{d['domain']}]: {first_sentence(d['description'], 90)}"
         if name in LISTED_DIMENSIONS:
             line += f" Değerler: {', '.join(dimension_values(name))}"
         out.append(line)
-    out.append("\n## Zaman boyutları (her metrikte kullanılabilir)")
-    for name, d in spec["time_dimensions"].items():
-        out.append(f"- {name}: {d['description']}")
+    out.append("\n## Zaman boyutları (her metrikte): "
+               + "; ".join(f"{n} ({d['description']})" for n, d in spec["time_dimensions"].items()))
     return "\n".join(out)

@@ -1,0 +1,49 @@
+{
+ "agent": "baseline",
+ "question": "2018'in ilk 8 ayında GMV, 2017'nin aynı dönemine göre nasıl değişti?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "gmv_2018",
+  "gmv_2017",
+  "absolute_change",
+  "pct_change"
+ ],
+ "rows": [
+  [
+   "7385905.80",
+   "3113000.32",
+   "4272905.48",
+   137.26003985762523
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "WITH gmv_by_year AS (\n    SELECT \n        d.year,\n        SUM(o.items_amount) AS gmv\n    FROM marts.fct_orders AS o\n    JOIN marts.dim_date AS d\n        ON o.order_date = d.date\n    WHERE d.year IN (2017, 2018)\n      AND d.month <= 8\n    GROUP BY d.year\n)\nSELECT \n    y2018.gmv AS gmv_2018,\n    y2017.gmv AS gmv_2017,\n    (y2018.gmv - y2017.gmv) AS absolute_change,\n    CASE \n        WHEN y2017.gmv = 0 THEN NULL\n        ELSE (y2018.gmv - y2017.gmv) / y2017.gmv * 100\n    END AS pct_change\nFROM gmv_by_year AS y2018\nJOIN gmv_by_year AS y2017\n    ON y2018.year = 2018\n   AND y2017.year = 2017",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 818,
+  "output_tokens": 696,
+  "total_tokens": 1514,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.3,
+  "execute": 0.023
+ },
+ "latency_s": 2.36,
+ "id": "D06",
+ "category": "tarih_araligi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select year(order_date), sum(price) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2017-01-01' and '2018-08-31' and month(order_date) <= 8 group by 1",
+  "match": "exact",
+  "n_dims": 1
+ },
+ "correct": false,
+ "why": "2 satır bekleniyordu, 1 geldi",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:05:24"
+}

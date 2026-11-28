@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "Olist'te toplam GMV ne kadar?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "gmv"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect sum(f.price) as gmv\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable'))\n)\nselect * from m0",
+ "warnings": [
+  "Kargo hariç ürün tutarı; müşteriden tahsil edilen tutar (ödeme) değil."
+ ],
+ "columns": [
+  "gmv"
+ ],
+ "rows": [
+  [
+   "13494400.74"
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4096,
+  "output_tokens": 441,
+  "total_tokens": 4537,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 2.343,
+  "compile": 0.034,
+  "validate": 0.063,
+  "cost": 0.002,
+  "execute": 0.005
+ },
+ "latency_s": 2.45,
+ "id": "S01",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:03:57"
+}

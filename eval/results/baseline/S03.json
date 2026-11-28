@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Ortalama sepet tutarı nedir?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "average_basket_amount"
+ ],
+ "rows": [
+  [
+   136.5812057763925
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT AVG(items_amount) AS average_basket_amount\nFROM marts.fct_orders\nWHERE is_canceled = FALSE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 1318,
+  "output_tokens": 164,
+  "total_tokens": 1482,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.324,
+  "execute": 0.015
+ },
+ "latency_s": 1.37,
+ "id": "S03",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) / count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [137.418922188617]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:13:07"
+}

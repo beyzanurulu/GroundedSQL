@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Siparişlerin yüzde kaçı geç teslim edildi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "late_order_percentage"
+ ],
+ "rows": [
+  [
+   6.77
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT \n    ROUND(100.0 * SUM(CASE WHEN is_late THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_order_percentage\nFROM marts.fct_orders\nWHERE is_delivered = TRUE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 806,
+  "output_tokens": 269,
+  "total_tokens": 1075,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.993,
+  "execute": 0.019
+ },
+ "latency_s": 2.09,
+ "id": "S06",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(case when is_late then 1.0 else 0 end) from marts.fct_orders where is_delivered",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:15:31"
+}

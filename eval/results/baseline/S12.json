@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Olist'te toplam kaç adet ürün satıldı?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "total_products_sold"
+ ],
+ "rows": [
+  [
+   112108
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT SUM(item_count) AS total_products_sold\nFROM marts.fct_orders\nWHERE is_canceled = FALSE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 1575,
+  "output_tokens": 240,
+  "total_tokens": 1815,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.465,
+  "execute": 0.004
+ },
+ "latency_s": 1.53,
+ "id": "S12",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:20:19"
+}

@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "Ekim 2019'da kaç ürün görüntülemesi oldu?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "view_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2019-10-01",
+  "date_to": "2019-10-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect count(*) filter (where f.event_type = 'view') as view_count\nfrom marts.fct_events f\nwhere (f.event_date >= date '2019-10-01' and f.event_date <= date '2019-10-31')\n)\nselect * from m0",
+ "warnings": [
+  "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
+ ],
+ "columns": [
+  "view_count"
+ ],
+ "rows": [
+  [
+   40777328
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4101,
+  "output_tokens": 387,
+  "total_tokens": 4488,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 2.056,
+  "compile": 0.057,
+  "validate": 0.06,
+  "cost": 0.003,
+  "execute": 0.275
+ },
+ "latency_s": 2.46,
+ "id": "S13",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_events where event_type = 'view'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:20:35"
+}

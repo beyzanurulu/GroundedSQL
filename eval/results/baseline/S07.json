@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Müşterilerin verdiği ortalama yorum puanı kaç?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "average_review_score"
+ ],
+ "rows": [
+  [
+   4.086386346822333
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT AVG(review_score) AS average_review_score\nFROM marts.fct_orders\nWHERE has_review = TRUE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 809,
+  "output_tokens": 176,
+  "total_tokens": 985,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.283,
+  "execute": 0.006
+ },
+ "latency_s": 1.35,
+ "id": "S07",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(review_score) from marts.fct_orders where has_review and item_count > 0",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [4.104660069242318]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:16:18"
+}

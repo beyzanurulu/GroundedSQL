@@ -28,7 +28,11 @@ def model_name(role: str = "planner") -> str:
 def chat(role: str = "planner", temperature: float = 0.0) -> ChatGroq:
     if not os.environ.get("GROQ_API_KEY"):
         raise RuntimeError("GROQ_API_KEY yok: proje kökündeki .env dosyasına ekle.")
-    return ChatGroq(model=model_name(role), temperature=temperature, max_retries=5, timeout=120)
+    kwargs = {}
+    effort = os.environ.get("GROQ_REASONING_EFFORT")  # low / medium / high (gpt-oss); boşsa model varsayılanı
+    if effort and role == "planner":
+        kwargs["reasoning_effort"] = effort
+    return ChatGroq(model=model_name(role), temperature=temperature, max_retries=5, timeout=120, **kwargs)
 
 
 def add_usage(total: dict, message) -> dict:

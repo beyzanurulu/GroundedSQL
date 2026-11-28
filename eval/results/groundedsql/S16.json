@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "How many sessions were there in October 2019?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "session_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2019-10-01",
+  "date_to": "2019-10-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect count(*) as session_count\nfrom marts.fct_sessions f\nwhere (f.session_date >= date '2019-10-01' and f.session_date <= date '2019-10-31')\n)\nselect * from m0",
+ "warnings": [
+  "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
+ ],
+ "columns": [
+  "session_count"
+ ],
+ "rows": [
+  [
+   9244421
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4097,
+  "output_tokens": 245,
+  "total_tokens": 4342,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.182,
+  "compile": 0.031,
+  "validate": 0.033,
+  "cost": 0.015,
+  "execute": 0.004
+ },
+ "latency_s": 1.27,
+ "id": "S16",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_sessions",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:22:57"
+}

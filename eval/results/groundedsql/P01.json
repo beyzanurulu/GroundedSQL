@@ -1,0 +1,53 @@
+{
+ "agent": "groundedsql",
+ "question": "2019 yılında Olist'te kaç sipariş verildi?",
+ "status": "rejected:out_of_period",
+ "answer": "İstenen dönem veri döneminin dışında. orders verisi 2016-09-04 ile 2018-10-17 arasında.",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "order_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2019-01-01",
+  "date_to": "2019-12-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": null,
+ "warnings": [],
+ "columns": [],
+ "rows": [],
+ "error": {
+  "code": "out_of_period",
+  "message": "İstenen dönem veri döneminin dışında. orders verisi 2016-09-04 ile 2018-10-17 arasında.",
+  "suggestions": []
+ },
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4099,
+  "output_tokens": 322,
+  "total_tokens": 4421,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 2.072,
+  "compile": 0.054,
+  "respond": 0.0
+ },
+ "latency_s": 2.13,
+ "id": "P01",
+ "category": "donem_disi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:out_of_period"
+ },
+ "correct": true,
+ "why": "durum: rejected:out_of_period",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:09:44"
+}

@@ -1,0 +1,93 @@
+{
+ "agent": "groundedsql",
+ "question": "Show daily session counts for the first week of October 2019 (Oct 1-7).",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "session_count"
+  ],
+  "dimensions": [
+   "date"
+  ],
+  "filters": [],
+  "date_from": "2019-10-01",
+  "date_to": "2019-10-07",
+  "order_by": {
+   "field": "date",
+   "direction": "asc"
+  },
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect dim_date.date as date, count(*) as session_count\nfrom marts.fct_sessions f\njoin marts.dim_date dim_date on dim_date.date = f.session_date\nwhere (f.session_date >= date '2019-10-01' and f.session_date <= date '2019-10-07')\ngroup by all\n)\nselect * from m0\norder by date asc nulls last\nlimit 501",
+ "warnings": [
+  "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
+ ],
+ "columns": [
+  "date",
+  "session_count"
+ ],
+ "rows": [
+  [
+   "2019-10-01",
+   268737
+  ],
+  [
+   "2019-10-02",
+   260229
+  ],
+  [
+   "2019-10-03",
+   239905
+  ],
+  [
+   "2019-10-04",
+   299357
+  ],
+  [
+   "2019-10-05",
+   275608
+  ],
+  [
+   "2019-10-06",
+   271638
+  ],
+  [
+   "2019-10-07",
+   261891
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4106,
+  "output_tokens": 416,
+  "total_tokens": 4522,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 2.782,
+  "compile": 0.033,
+  "validate": 0.091,
+  "cost": 0.003,
+  "execute": 0.122
+ },
+ "latency_s": 3.04,
+ "id": "D08",
+ "category": "tarih_araligi",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select session_date, count(*) from marts.fct_sessions where session_date between '2019-10-01' and '2019-10-07' group by 1",
+  "match": "exact",
+  "n_dims": 1
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:30:09"
+}

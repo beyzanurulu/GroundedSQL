@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Geçen ay GMV ne kadardı?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "gmv_last_month"
+ ],
+ "rows": [
+  [
+   null
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    SUM(items_amount) AS gmv_last_month\nFROM\n    marts.fct_orders\nWHERE\n    is_canceled = FALSE\n    AND order_date >= DATE_TRUNC('month', CURRENT_DATE) - INTERVAL '1' MONTH\n    AND order_date < DATE_TRUNC('month', CURRENT_DATE)",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 806,
+  "output_tokens": 468,
+  "total_tokens": 1274,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.823,
+  "execute": 0.012
+ },
+ "latency_s": 1.89,
+ "id": "D04",
+ "category": "tarih_araligi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2018-08-01' and '2018-08-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [848860.1]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:28:23"
+}

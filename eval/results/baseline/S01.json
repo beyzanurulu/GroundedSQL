@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Olist'te toplam GMV ne kadar?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "total_gmv_brl"
+ ],
+ "rows": [
+  [
+   "13496408.43"
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    SUM(items_amount) AS total_gmv_brl\nFROM\n    marts.fct_orders\nWHERE\n    is_canceled = FALSE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 806,
+  "output_tokens": 213,
+  "total_tokens": 1019,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.189,
+  "execute": 0.009
+ },
+ "latency_s": 2.31,
+ "id": "S01",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_order_items where order_status not in ('canceled', 'unavailable')",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:04:36"
+}

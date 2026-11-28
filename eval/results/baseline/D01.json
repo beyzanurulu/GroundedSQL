@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "2017'nin son çeyreğinde GMV ne kadardı?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "gmv_q4_2017"
+ ],
+ "rows": [
+  [
+   "2406225.55"
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT SUM(o.items_amount) AS gmv_q4_2017\nFROM marts.fct_orders AS o\nJOIN marts.dim_date AS d\n  ON o.order_date = d.date\nWHERE d.year = 2017\n  AND d.quarter = 4\n  AND o.is_canceled = FALSE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 810,
+  "output_tokens": 311,
+  "total_tokens": 1121,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.453,
+  "execute": 0.01
+ },
+ "latency_s": 1.52,
+ "id": "D01",
+ "category": "tarih_araligi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2017-10-01' and '2017-12-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:25:59"
+}

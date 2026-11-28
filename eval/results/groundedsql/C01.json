@@ -1,0 +1,46 @@
+{
+ "agent": "groundedsql",
+ "question": "En iyi satıcı kim?",
+ "status": "clarify",
+ "answer": "En iyi satıcıyı hangi ölçüte göre belirlemek istersiniz? (ör. GMV, sipariş sayısı, ortalama sipariş değeri, kargo payı vb.)",
+ "plan": {
+  "action": "clarify",
+  "metrics": [],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": "En iyi satıcıyı hangi ölçüte göre belirlemek istersiniz? (ör. GMV, sipariş sayısı, ortalama sipariş değeri, kargo payı vb.)",
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": null,
+ "warnings": [],
+ "columns": [],
+ "rows": [],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4092,
+  "output_tokens": 337,
+  "total_tokens": 4429,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.286,
+  "respond": 0.0
+ },
+ "latency_s": 1.29,
+ "id": "C01",
+ "category": "belirsiz",
+ "lang": "tr",
+ "expected": {
+  "behavior": "clarify"
+ },
+ "correct": true,
+ "why": "durum: clarify",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:07:14"
+}

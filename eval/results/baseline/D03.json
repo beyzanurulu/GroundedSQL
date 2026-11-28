@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "2017 Kara Cuma haftasında kaç sipariş verildi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "order_count"
+ ],
+ "rows": [
+  [
+   3008
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    COUNT(*) AS order_count\nFROM\n    marts.fct_orders AS o\nWHERE\n    o.order_date BETWEEN DATE '2017-11-20' AND DATE '2017-11-26'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 809,
+  "output_tokens": 372,
+  "total_tokens": 1181,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.448,
+  "execute": 0.004
+ },
+ "latency_s": 1.51,
+ "id": "D03",
+ "category": "tarih_araligi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2017-11-20' and '2017-11-26'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [2972.0]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:27:34"
+}

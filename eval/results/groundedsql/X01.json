@@ -1,0 +1,46 @@
+{
+ "agent": "groundedsql",
+ "question": "Olist satıcı eyaletine göre REES46 sepet terk oranı nedir?",
+ "status": "rejected:cross_domain",
+ "answer": "The requested metric (cart abandonment rate) is from the REES46 behavior dataset, while the dimension (seller_state) belongs to the Olist orders dataset. These datasets have no shared dimensions, so they cannot be combined in a single query.",
+ "plan": {
+  "action": "reject",
+  "metrics": [],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": "cross_domain",
+  "message": "The requested metric (cart abandonment rate) is from the REES46 behavior dataset, while the dimension (seller_state) belongs to the Olist orders dataset. These datasets have no shared dimensions, so they cannot be combined in a single query."
+ },
+ "sql": null,
+ "warnings": [],
+ "columns": [],
+ "rows": [],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4105,
+  "output_tokens": 341,
+  "total_tokens": 4446,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.629,
+  "respond": 0.0
+ },
+ "latency_s": 1.63,
+ "id": "X01",
+ "category": "iki_alan",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:cross_domain"
+ },
+ "correct": true,
+ "why": "durum: rejected:cross_domain",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:08:54"
+}

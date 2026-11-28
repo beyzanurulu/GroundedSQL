@@ -1,0 +1,36 @@
+{
+ "agent": "baseline",
+ "question": "Olist satıcı eyaletine göre REES46 sepet terk oranı nedir?",
+ "plan": null,
+ "warnings": [],
+ "columns": [],
+ "rows": [],
+ "error": {
+  "code": "execution_error",
+  "message": "Sorgu hatası: Conversion Error: Could not convert string '87285b34884572647811a353c7ac498a' to INT64 when casting from source column product_id"
+ },
+ "attempts": 1,
+ "sql": "SELECT\n    s.seller_state,\n    CASE \n        WHEN SUM(sp.cart_count) = 0 THEN 0\n        ELSE ROUND(100.0 * (SUM(sp.cart_count) - SUM(sp.purchase_count)) / SUM(sp.cart_count), 2)\n    END AS cart_abandonment_rate_percent\nFROM marts.fct_session_products AS sp\nJOIN marts.fct_order_items AS oi\n    ON sp.product_id = oi.product_id\nJOIN marts.dim_seller AS s\n    ON oi.seller_id = s.seller_id\nWHERE sp.cart_count > 0\nGROUP BY s.seller_state\nORDER BY cart_abandonment_rate_percent DESC",
+ "status": "error:execution_error",
+ "answer": "",
+ "usage": {
+  "input_tokens": 815,
+  "output_tokens": 564,
+  "total_tokens": 1379,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.286
+ },
+ "latency_s": 2.37,
+ "id": "X01",
+ "category": "iki_alan",
+ "lang": "tr",
+ "expected": {
+  "behavior": "reject:cross_domain"
+ },
+ "correct": false,
+ "why": "baseline hata verdi: error:execution_error",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:09:32"
+}

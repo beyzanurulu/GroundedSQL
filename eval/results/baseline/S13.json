@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Ekim 2019'da kaç ürün görüntülemesi oldu?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "product_view_count"
+ ],
+ "rows": [
+  [
+   40777328
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT COUNT(*) AS product_view_count\nFROM marts.fct_events\nWHERE event_type = 'view'\n  AND event_date BETWEEN DATE '2019-10-01' AND DATE '2019-10-31'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 811,
+  "output_tokens": 286,
+  "total_tokens": 1097,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.214,
+  "execute": 0.034
+ },
+ "latency_s": 1.28,
+ "id": "S13",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_events where event_type = 'view'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:21:12"
+}

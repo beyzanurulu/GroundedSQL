@@ -1,0 +1,53 @@
+{
+ "agent": "baseline",
+ "question": "Show the monthly order count for Q2 2018.",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "month",
+  "order_count"
+ ],
+ "rows": [
+  [
+   "2018-04",
+   6939
+  ],
+  [
+   "2018-05",
+   6873
+  ],
+  [
+   "2018-06",
+   6167
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    d.year_month AS month,\n    COUNT(o.order_id) AS order_count\nFROM marts.fct_orders AS o\nJOIN marts.dim_date AS d\n    ON o.order_date = d.date\nWHERE d.year = 2018\n  AND d.quarter = 2\nGROUP BY d.year_month\nORDER BY d.year_month",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 808,
+  "output_tokens": 170,
+  "total_tokens": 978,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.063,
+  "execute": 0.01
+ },
+ "latency_s": 1.13,
+ "id": "D02",
+ "category": "tarih_araligi",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select strftime(order_date, '%Y-%m') as ym, count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2018-04-01' and '2018-06-30' group by 1",
+  "match": "exact",
+  "n_dims": 1
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: ['2018-05', 6833.0]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:26:47"
+}

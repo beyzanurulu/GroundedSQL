@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Sepete ekleme yapılan oturumların ne kadarı satın almadan bitiyor?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "cart_sessions_without_purchase_pct"
+ ],
+ "rows": [
+  [
+   49.07
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    ROUND(\n        100.0 *\n        SUM(CASE WHEN has_cart AND NOT has_purchase THEN 1 ELSE 0 END) /\n        NULLIF(SUM(CASE WHEN has_cart THEN 1 ELSE 0 END), 0),\n        2\n    ) AS cart_sessions_without_purchase_pct\nFROM marts.fct_sessions",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 813,
+  "output_tokens": 290,
+  "total_tokens": 1103,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.466,
+  "execute": 0.019
+ },
+ "latency_s": 1.55,
+ "id": "S18",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(case when has_purchase then 0 else 1.0 end) from marts.fct_sessions where has_cart",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:25:12"
+}

@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Ekim 2019'da ürün görüntülenen oturumların yüzde kaçı satın almayla bitti?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "pct_sessions_without_purchase"
+ ],
+ "rows": [
+  [
+   93.2
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    ROUND(100.0 * SUM(CASE WHEN NOT has_purchase THEN 1 ELSE 0 END) / COUNT(*), 2) AS pct_sessions_without_purchase\nFROM marts.fct_sessions\nWHERE session_date >= DATE '2019-10-01'\n  AND session_date <  DATE '2019-11-01'\n  AND has_view = TRUE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 820,
+  "output_tokens": 387,
+  "total_tokens": 1207,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.004,
+  "execute": 0.014
+ },
+ "latency_s": 2.08,
+ "id": "S17",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(case when has_purchase then 1.0 else 0 end) from marts.fct_sessions where has_view",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: [0.0680130477688603]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:24:22"
+}

@@ -1,0 +1,97 @@
+{
+ "agent": "groundedsql",
+ "question": "Ödeme yöntemine göre sipariş sayısı ve ortalama sepet tutarı",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "order_count",
+   "average_order_value"
+  ],
+  "dimensions": [
+   "payment_type"
+  ],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect f.primary_payment_type as payment_type, count(distinct f.order_id) as order_count\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable'))\ngroup by all\n),\nm1 as (\nselect f.primary_payment_type as payment_type, sum(f.price) / count(distinct f.order_id) as average_order_value, count(distinct f.order_id) as average_order_value_n\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable'))\ngroup by all\n),\nkeys as (\nselect payment_type from m0\nunion\nselect payment_type from m1\n)\nselect k.payment_type, m0.order_count, m1.average_order_value, m1.average_order_value_n\nfrom keys k\nleft join m0 on k.payment_type is not distinct from m0.payment_type\nleft join m1 on k.payment_type is not distinct from m1.payment_type\norder by order_count desc nulls last\nlimit 501",
+ "warnings": [
+  "Ürün satırı olmayan 8 sipariş (created/invoiced/shipped) sayılmaz.",
+  "İptal edilen siparişlerin sayısı için canceled_order_count.",
+  "Kategori ya da satıcı kırılımında sadece o kategorinin/satıcının ürünleri sayılır."
+ ],
+ "columns": [
+  "payment_type",
+  "order_count",
+  "average_order_value",
+  "average_order_value_n"
+ ],
+ "rows": [
+  [
+   "credit_card",
+   74112,
+   143.66558937823834,
+   74112
+  ],
+  [
+   "boleto",
+   19535,
+   121.70809879703097,
+   19535
+  ],
+  [
+   "voucher",
+   3037,
+   94.91049720118538,
+   3037
+  ],
+  [
+   "debit_card",
+   1514,
+   119.6239894319683,
+   1514
+  ],
+  [
+   null,
+   1,
+   134.97,
+   1
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4102,
+  "output_tokens": 338,
+  "total_tokens": 4440,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.906,
+  "compile": 0.031,
+  "validate": 0.033,
+  "cost": 0.022,
+  "execute": 0.069
+ },
+ "latency_s": 2.06,
+ "id": "F03",
+ "category": "filtre_kirilim",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select primary_payment_type, count(distinct order_id), sum(price) / count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and primary_payment_type is not null group by 1",
+  "match": "contains",
+  "n_dims": 1
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:06:28"
+}

@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "What share of Olist orders were canceled or unavailable?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "canceled_unavailable_share_percent"
+ ],
+ "rows": [
+  [
+   1.24
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    ROUND(\n        100.0 * SUM(CASE WHEN is_canceled = TRUE OR order_status = 'unavailable' THEN 1 ELSE 0 END) \n        / COUNT(*),\n        2\n    ) AS canceled_unavailable_share_percent\nFROM marts.fct_orders",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 807,
+  "output_tokens": 256,
+  "total_tokens": 1063,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.206,
+  "execute": 0.009
+ },
+ "latency_s": 1.27,
+ "id": "S08",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(case when order_status in ('canceled', 'unavailable') then 1.0 else 0 end) from marts.fct_orders",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:17:04"
+}

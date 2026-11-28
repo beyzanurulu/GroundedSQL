@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "REES46 mağazasında Ekim 2019'daki toplam satış tutarı ne kadar?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "purchase_revenue"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2019-10-01",
+  "date_to": "2019-10-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect sum(f.price) filter (where f.event_type = 'purchase') as purchase_revenue\nfrom marts.fct_events f\nwhere (f.event_date >= date '2019-10-01' and f.event_date <= date '2019-10-31')\n)\nselect * from m0",
+ "warnings": [
+  "Sadece bir ay var; önceki aya göre büyüme, mevsimsellik gibi sorular cevaplanamaz."
+ ],
+ "columns": [
+  "purchase_revenue"
+ ],
+ "rows": [
+  [
+   229933212.63000086
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4106,
+  "output_tokens": 397,
+  "total_tokens": 4503,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.567,
+  "compile": 0.036,
+  "validate": 0.034,
+  "cost": 0.002,
+  "execute": 0.199
+ },
+ "latency_s": 1.84,
+ "id": "S15",
+ "category": "basit",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select sum(price) from marts.fct_events where event_type = 'purchase'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:22:10"
+}

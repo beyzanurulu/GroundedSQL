@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "Mart 2018'de verilen siparişler ortalama kaç günde teslim edildi?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "avg_delivery_days"
+ ],
+ "rows": [
+  [
+   "16.24"
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT \n    ROUND(AVG(o.delivery_days)::NUMERIC, 2) AS avg_delivery_days\nFROM \n    marts.fct_orders AS o\nWHERE \n    o.order_date >= DATE '2018-03-01'\n    AND o.order_date <= DATE '2018-03-31'\n    AND o.is_delivered = TRUE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 814,
+  "output_tokens": 252,
+  "total_tokens": 1066,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.508,
+  "execute": 0.014
+ },
+ "latency_s": 1.58,
+ "id": "D07",
+ "category": "tarih_araligi",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(delivery_days) from marts.fct_orders where is_delivered and order_date between '2018-03-01' and '2018-03-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:29:59"
+}

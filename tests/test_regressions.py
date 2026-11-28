@@ -204,3 +204,14 @@ def test_group_sizes_keeps_ranked_rows_in_place():
     assert out["sonuç"] == records
     assert out["az_veriye_dayanan"] == ["RR"]
     assert "küçük_gruplar_ayrı" not in out
+
+
+@needs_db
+def test_compiled_multi_metric_not_blocked_by_cost_guard():
+    # DuckDB gruplanmış CTE join'lerinin tahminini milyarlara çıkarıyordu (gerçekte 5 satır).
+    from agent.executor import estimate_cost, run_query
+    sql = compile_plan(SPEC, plan(metrics=["order_count", "average_order_value"], dimensions=["payment_type"])).sql
+    assert estimate_cost(sql, strict=False) < 2_000_000_000
+    assert len(run_query(sql, strict_cost=False).rows) == 5
+    # LLM'in yazdığı SQL için katı mod hâlâ cross join'i durduruyor
+    assert estimate_cost("select count(*) from marts.fct_events a, marts.fct_events b", strict=False) > 2_000_000_000

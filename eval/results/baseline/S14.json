@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "How many add-to-cart events were there in October 2019?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "add_to_cart_events"
+ ],
+ "rows": [
+  [
+   898443
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    COUNT(*) AS add_to_cart_events\nFROM\n    marts.fct_events\nWHERE\n    event_type = 'cart'\n    AND event_date BETWEEN DATE '2019-10-01' AND DATE '2019-10-31'",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 810,
+  "output_tokens": 215,
+  "total_tokens": 1025,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.302,
+  "execute": 0.027
+ },
+ "latency_s": 1.36,
+ "id": "S14",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(*) from marts.fct_events where event_type = 'cart'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:22:01"
+}

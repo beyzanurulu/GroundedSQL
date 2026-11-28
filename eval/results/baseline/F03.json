@@ -1,0 +1,67 @@
+{
+ "agent": "baseline",
+ "question": "Ödeme yöntemine göre sipariş sayısı ve ortalama sepet tutarı",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "payment_method",
+  "order_count",
+  "avg_basket_amount"
+ ],
+ "rows": [
+  [
+   "credit_card",
+   74543,
+   166.95123727244678
+  ],
+  [
+   "boleto",
+   19689,
+   144.84520138148204
+  ],
+  [
+   "voucher",
+   3063,
+   115.40475024485798
+  ],
+  [
+   "debit_card",
+   1520,
+   141.59771052631578
+  ],
+  [
+   null,
+   1,
+   null
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT\n    primary_payment_type AS payment_method,\n    COUNT(*)               AS order_count,\n    AVG(payment_amount)    AS avg_basket_amount\nFROM marts.fct_orders\nWHERE is_canceled = FALSE\nGROUP BY primary_payment_type\nORDER BY order_count DESC",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 812,
+  "output_tokens": 277,
+  "total_tokens": 1089,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 2.521,
+  "execute": 0.014
+ },
+ "latency_s": 2.57,
+ "id": "F03",
+ "category": "filtre_kirilim",
+ "lang": "tr",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select primary_payment_type, count(distinct order_id), sum(price) / count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and primary_payment_type is not null group by 1",
+  "match": "contains",
+  "n_dims": 1
+ },
+ "correct": false,
+ "why": "eşleşmeyen beklenen satır: ['voucher', 3037.0, 94.91049720118538]",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:07:06"
+}

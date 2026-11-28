@@ -1,0 +1,64 @@
+{
+ "agent": "groundedsql",
+ "question": "How many orders were placed on Olist in 2017?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "order_count"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": "2017-01-01",
+  "date_to": "2017-12-31",
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect count(distinct f.order_id) as order_count\nfrom marts.fct_order_items f\nwhere (f.order_status not in ('canceled', 'unavailable')) and (f.order_date >= date '2017-01-01' and f.order_date <= date '2017-12-31')\n)\nselect * from m0",
+ "warnings": [
+  "2016 ve 2018 kısmi yıllar: 2016 sadece Eylül-Aralık (çoğu Ekim), 2018 Ağustos sonunda bitiyor. Yıllık karşılaştırmada aynı ayları kıyasla (ör. 2017-01..08 ile 2018-01..08). 2018-Q3 sadece Temmuz-Ağustos.",
+  "Ürün satırı olmayan 8 sipariş (created/invoiced/shipped) sayılmaz.",
+  "İptal edilen siparişlerin sayısı için canceled_order_count."
+ ],
+ "columns": [
+  "order_count"
+ ],
+ "rows": [
+  [
+   44375
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4099,
+  "output_tokens": 258,
+  "total_tokens": 4357,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.804,
+  "compile": 0.034,
+  "validate": 0.058,
+  "cost": 0.002,
+  "execute": 0.015
+ },
+ "latency_s": 1.92,
+ "id": "S02",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select count(distinct order_id) from marts.fct_order_items where order_status not in ('canceled', 'unavailable') and order_date between '2017-01-01' and '2017-12-31'",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:11:42"
+}

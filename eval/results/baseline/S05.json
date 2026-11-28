@@ -1,0 +1,43 @@
+{
+ "agent": "baseline",
+ "question": "What is the average delivery time in days?",
+ "plan": null,
+ "warnings": [],
+ "columns": [
+  "avg_delivery_days"
+ ],
+ "rows": [
+  [
+   12.496848761272934
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "sql": "SELECT AVG(delivery_days) AS avg_delivery_days\nFROM marts.fct_orders\nWHERE is_delivered = TRUE",
+ "status": "answered",
+ "answer": "",
+ "usage": {
+  "input_tokens": 805,
+  "output_tokens": 153,
+  "total_tokens": 958,
+  "llm_calls": 1
+ },
+ "timings": {
+  "generate": 1.346,
+  "execute": 0.004
+ },
+ "latency_s": 1.38,
+ "id": "S05",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(delivery_days) from marts.fct_orders where is_delivered",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "84a45d96e905c71a",
+ "run_at": "2026-11-28T17:14:44"
+}

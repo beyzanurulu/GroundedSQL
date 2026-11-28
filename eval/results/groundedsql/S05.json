@@ -1,0 +1,62 @@
+{
+ "agent": "groundedsql",
+ "question": "What is the average delivery time in days?",
+ "status": "answered",
+ "answer": "",
+ "plan": {
+  "action": "answer",
+  "metrics": [
+   "avg_delivery_days"
+  ],
+  "dimensions": [],
+  "filters": [],
+  "date_from": null,
+  "date_to": null,
+  "order_by": null,
+  "limit": null,
+  "clarification": null,
+  "reject_reason": null,
+  "message": null
+ },
+ "sql": "with m0 as (\nselect list_avg(list_transform(list(distinct {'o': f.order_id, 'v': f.delivery_days}), lambda x: x.v)) as avg_delivery_days\nfrom marts.fct_order_items f\nwhere (f.is_delivered)\n)\nselect * from m0",
+ "warnings": [
+  "Satıcı/kategori kırılımında bir sipariş, içindeki her satıcı/kategori için bir kez sayılır."
+ ],
+ "columns": [
+  "avg_delivery_days"
+ ],
+ "rows": [
+  [
+   12.496848761272934
+  ]
+ ],
+ "error": null,
+ "attempts": 1,
+ "usage": {
+  "input_tokens": 4095,
+  "output_tokens": 240,
+  "total_tokens": 4335,
+  "llm_calls": 1
+ },
+ "timings": {
+  "understand": 1.936,
+  "compile": 0.037,
+  "validate": 0.04,
+  "cost": 0.002,
+  "execute": 0.029
+ },
+ "latency_s": 2.05,
+ "id": "S05",
+ "category": "basit",
+ "lang": "en",
+ "expected": {
+  "behavior": "answer",
+  "sql": "select avg(delivery_days) from marts.fct_orders where is_delivered",
+  "match": "exact",
+  "n_dims": 0
+ },
+ "correct": true,
+ "why": "tüm satırlar eşleşti",
+ "config_hash": "938d5faec1b6b1b6",
+ "run_at": "2026-11-28T17:14:08"
+}
